@@ -1,10 +1,8 @@
-
 <div class="auth-layout">
 
   <!-- PANEL IZQUIERDO INSTITUCIONAL -->
   <div class="auth-sidebar">
 
-    <!-- LOGO E INFORMACIÓN DE LA UES -->
     <div class="brand-box">
 
       <span class="ues-badge">
@@ -23,7 +21,6 @@
 
     </div>
 
-    <!-- CONTENIDO INSTITUCIONAL -->
     <div class="sidebar-content">
 
       <span class="sub-title">
@@ -42,7 +39,6 @@
 
     </div>
 
-    <!-- TESTIMONIO -->
     <div class="testimonial-card">
 
       <p>
@@ -72,12 +68,10 @@
 
     <div class="auth-form-container">
 
-      <!-- REGRESAR AL INICIO -->
       <a routerLink="/" class="back-link">
         &larr; Volver al inicio
       </a>
 
-      <!-- LOGO VISIBLE EN TABLETAS Y TELÉFONOS -->
       <div class="mobile-brand">
 
         <img
@@ -100,7 +94,6 @@
 
       @if (!solicitudPreparada) {
 
-        <!-- ENCABEZADO DEL FORMULARIO -->
         <div class="form-header">
 
           <h2>
@@ -113,7 +106,6 @@
 
         </div>
 
-        <!-- PESTAÑAS DE REGISTRO -->
         <div class="user-tabs">
 
           <a
@@ -133,11 +125,10 @@
 
         </div>
 
-        <!-- FORMULARIO DE REGISTRO -->
         <form
           class="form"
           #formRegistro="ngForm"
-          (ngSubmit)="prepararSolicitud(formRegistro)"
+          (ngSubmit)="registrarEmpresa(formRegistro)"
         >
 
           <!-- NOMBRE DE LA EMPRESA -->
@@ -158,6 +149,7 @@
               #nombreControl="ngModel"
               minlength="2"
               maxlength="150"
+              [disabled]="enviando"
               required
             >
 
@@ -191,6 +183,7 @@
               #nitControl="ngModel"
               pattern="([0-9]{4}-[0-9]{6}-[0-9]{3}-[0-9]|[0-9]{14})"
               maxlength="17"
+              [disabled]="enviando"
               required
             >
 
@@ -228,6 +221,7 @@
               #correoControl="ngModel"
               maxlength="254"
               email
+              [disabled]="enviando"
               required
             >
 
@@ -260,6 +254,7 @@
               #contrasenaControl="ngModel"
               minlength="8"
               maxlength="128"
+              [disabled]="enviando"
               required
             >
 
@@ -305,6 +300,7 @@
               name="terminos"
               [(ngModel)]="terminos"
               #terminosControl="ngModel"
+              [disabled]="enviando"
               required
             >
 
@@ -324,28 +320,20 @@
             </small>
           }
 
-          <!-- MENSAJE GENERAL DE VALIDACIÓN -->
           @if (errorGeneral) {
             <p class="form-error" role="alert">
               {{ errorGeneral }}
             </p>
           }
 
-          <!-- AVISO SOBRE EL MODO DEMOSTRACIÓN -->
-          <p class="demo-form-note">
-            Este registro está en modo demostración.
-            Todavía no envía datos al servidor.
-          </p>
-
-          <!-- BOTÓN SIN REDIRECCIÓN AL DASHBOARD -->
           <button
             type="submit"
             class="btn-primary"
+            [disabled]="enviando"
           >
-            Revisar solicitud
+            {{ enviando ? 'Enviando solicitud...' : 'Registrar empresa' }}
           </button>
 
-          <!-- ENLACE PARA INICIAR SESIÓN -->
           <p class="switch-auth">
 
             ¿Ya tienes una cuenta?
@@ -360,7 +348,6 @@
 
       } @else {
 
-        <!-- CONFIRMACIÓN DE DEMOSTRACIÓN -->
         <section
           class="registration-confirmation"
           aria-labelledby="registro-confirmacion-titulo"
@@ -374,20 +361,19 @@
           </div>
 
           <span class="confirmation-label">
-            DATOS REVISADOS
+            SOLICITUD REGISTRADA
           </span>
 
           <h2 id="registro-confirmacion-titulo">
-            Solicitud preparada
+            Solicitud enviada
           </h2>
 
           <p class="confirmation-description">
-            Los datos del formulario cumplen las
-            validaciones iniciales y están listos
-            para el proceso de registro.
+            Los datos de la empresa se enviaron
+            correctamente y quedaron pendientes de
+            verificación por la Escuela.
           </p>
 
-          <!-- RESUMEN DE LOS DATOS -->
           <div class="confirmation-details">
 
             <div class="confirmation-detail">
@@ -422,37 +408,14 @@
 
           </div>
 
-          <!-- NO SIMULAR UN ENVÍO REAL -->
-          <div class="confirmation-warning">
-
-            <span aria-hidden="true">
-              ℹ️
-            </span>
-
-            <p>
-              <strong>
-                Solicitud todavía no enviada.
-              </strong>
-
-              Esta es una vista de demostración.
-              Ninguna cuenta se ha creado y los datos
-              no se han guardado en PostgreSQL.
-              El envío real se habilitará cuando
-              conectemos la API.
-            </p>
-
-          </div>
-
-          <!-- VOLVER AL FORMULARIO -->
           <button
             type="button"
             class="btn-primary"
             (click)="volverAEditar()"
           >
-            Volver a editar los datos
+            Registrar otra empresa
           </button>
 
-          <!-- REGRESAR AL INICIO -->
           <a
             routerLink="/"
             class="confirmation-home-link"
