@@ -984,15 +984,24 @@
               Clasificación
             </label>
 
-            <input
+            <select
               id="editar-oferta-clasificacion"
               name="clasificacionEdicion"
-              type="text"
               [(ngModel)]="clasificacionEdicion"
               (ngModelChange)="errorEdicion = ''"
-              maxlength="30"
               required
             >
+              <option value="">Seleccionar clasificación</option>
+              <option value="Recién graduados">Recién graduados</option>
+              <option value="Recien graduados">Recién graduados (anterior)</option>
+              <option value="Sin experiencia">Sin experiencia</option>
+              <option value="Pasantía">Pasantía</option>
+              <option value="Pasantia">Pasantía (anterior)</option>
+              <option value="Tiempo completo">Tiempo completo</option>
+              <option value="Medio tiempo">Medio tiempo</option>
+              <option value="Por proyecto">Por proyecto</option>
+              <option value="Empleo">Empleo</option>
+            </select>
 
             <label for="editar-oferta-fecha-cierre">
               Fecha de cierre

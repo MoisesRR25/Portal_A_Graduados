@@ -14,13 +14,16 @@ export class RegistroGraduado {
   private graduadosService = inject(GraduadosService);
   private cdr = inject(ChangeDetectorRef);
 
+  readonly anioActual = new Date().getFullYear();
   readonly estadosAcademicos = ['Graduado', 'Egresado'];
   readonly estadosLaborales = [
     'Empleado en TI',
     'Fuera de TI',
     'Emprendedor',
     'Buscando empleo',
-    'Estudiando'
+    'Estudiando',
+    'Empleado',
+    'Desempleado'
   ];
 
   // Campos del contrato RegistroGraduadoDto.
@@ -73,7 +76,7 @@ export class RegistroGraduado {
       return;
     }
 
-    if (!Number.isInteger(anioNumerico) || anioNumerico < 1980 || anioNumerico > 2030) {
+    if (!Number.isInteger(anioNumerico) || anioNumerico < 1950 || anioNumerico > this.anioActual) {
       this.errorGeneral = 'Ingresa un año de graduación válido.';
       return;
     }

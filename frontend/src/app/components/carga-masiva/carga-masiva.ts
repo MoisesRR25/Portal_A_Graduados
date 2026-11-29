@@ -597,11 +597,11 @@ export class CargaMasiva implements OnInit {
         if (
           !formatoAnio.test(anio) ||
           !Number.isInteger(numeroAnio) ||
-          numeroAnio < 1990 ||
+          numeroAnio < 1950 ||
           numeroAnio > this.anioActual
         ) {
           errores.push(
-            `Año de graduación inválido: debe estar entre 1990 y ${this.anioActual}`
+            `Año de graduación inválido: debe estar entre 1950 y ${this.anioActual}`
           );
         }
 
@@ -609,6 +609,16 @@ export class CargaMasiva implements OnInit {
           errores.push('Estado laboral obligatorio');
         } else if (estadoLaboral.length > 30) {
           errores.push('Estado laboral demasiado largo (máximo 30 caracteres)');
+        } else if (![
+          'empleado en ti',
+          'fuera de ti',
+          'emprendedor',
+          'buscando empleo',
+          'estudiando',
+          'empleado',
+          'desempleado'
+        ].includes(estadoLaboral.trim().toLowerCase())) {
+          errores.push('Estado laboral no válido');
         }
 
         resultados.push({

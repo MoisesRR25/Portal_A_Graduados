@@ -30,7 +30,7 @@ namespace PortalGraduados.Api.DTOs
     }
 
     // Campos del perfil, comunes al registro y a la actualizacion
-    public class GraduadoPerfilDto
+    public class GraduadoPerfilDto : IValidatableObject
     {
         [Required(ErrorMessage = "Los nombres son obligatorios.")]
         [StringLength(100, MinimumLength = 2,
@@ -49,15 +49,21 @@ namespace PortalGraduados.Api.DTOs
             ErrorMessage = "El telefono debe tener entre 8 y 20 caracteres.")]
         public string Telefono { get; set; } = string.Empty;
 
-        [Range(1950, 2100, ErrorMessage = "El anio de graduacion debe estar entre 1950 y 2100.")]
+        [Range(1950, 9999, ErrorMessage = "El anio de graduacion no puede ser anterior a 1950.")]
         public int AnioGraduacion { get; set; }
 
         [Required(ErrorMessage = "El estado academico es obligatorio.")]
+        [AllowedValues("Graduado", "Egresado",
+            ErrorMessage = "El estado academico debe ser Graduado o Egresado.")]
         [StringLength(30, MinimumLength = 2,
             ErrorMessage = "El estado academico debe tener entre 2 y 30 caracteres.")]
         public string EstadoAcademico { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El estado laboral es obligatorio.")]
+        [AllowedValues("Empleado en TI", "Fuera de TI",
+            "Emprendedor", "Buscando empleo", "Estudiando",
+            "Empleado", "Desempleado",
+            ErrorMessage = "Selecciona un estado laboral valido.")]
         [StringLength(30, MinimumLength = 2,
             ErrorMessage = "El estado laboral debe tener entre 2 y 30 caracteres.")]
         public string EstadoLaboral { get; set; } = string.Empty;
@@ -78,6 +84,18 @@ namespace PortalGraduados.Api.DTOs
         [StringLength(255, ErrorMessage = "El enlace no puede superar 255 caracteres.")]
         [Url(ErrorMessage = "El enlace del portafolio debe ser una URL valida (http o https).")]
         public string? PortafolioEnlace { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(
+            ValidationContext validationContext)
+        {
+            if (AnioGraduacion > DateTime.UtcNow.Year)
+            {
+                yield return new ValidationResult(
+                    "El anio de graduacion no puede ser futuro.",
+                    new[] { nameof(AnioGraduacion) }
+                );
+            }
+        }
     }
 
     // Registro: crea usuario y perfil a la vez

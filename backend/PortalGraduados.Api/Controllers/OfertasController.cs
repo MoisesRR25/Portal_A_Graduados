@@ -746,6 +746,16 @@ namespace PortalGraduados.Api.Controllers
             if (!await PuedeGestionarOferta(id))
                 return Forbid();
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_oferta AS "Value"
+                FROM public.oferta
+                WHERE id_oferta = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             if (!await _context.Ofertas.AnyAsync(o =>
                 o.IdOferta == id &&
                 o.Estado != Cerrada &&
@@ -773,6 +783,17 @@ namespace PortalGraduados.Api.Controllers
                 return NoContent();
             }
 
+            var cantidad = await _context.OfertaHabilidades
+                .CountAsync(oh => oh.IdOferta == id);
+
+            if (cantidad >= 15)
+            {
+                return Conflict(new
+                {
+                    mensaje = "La oferta admite un maximo de 15 habilidades."
+                });
+            }
+
             _context.OfertaHabilidades.Add(
                 new OfertaHabilidad
                 {
@@ -780,19 +801,9 @@ namespace PortalGraduados.Api.Controllers
                     IdHabilidad = idHabilidad
                 });
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex)
-                when (ex.InnerException is PostgresException
-                {
-                    SqlState: PostgresErrorCodes.UniqueViolation
-                })
-            {
-                // La habilidad ya fue asignada
-                // por otra solicitud concurrente.
-            }
+            await _context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
 
             return NoContent();
         }
@@ -809,6 +820,16 @@ namespace PortalGraduados.Api.Controllers
         {
             if (!await PuedeGestionarOferta(id))
                 return Forbid();
+
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_oferta AS "Value"
+                FROM public.oferta
+                WHERE id_oferta = {id}
+                FOR UPDATE
+                """).ToListAsync();
 
             if (!await _context.Ofertas.AnyAsync(o =>
                 o.IdOferta == id &&
@@ -827,9 +848,22 @@ namespace PortalGraduados.Api.Controllers
             if (asignacion is null)
                 return NotFound();
 
+            var cantidad = await _context.OfertaHabilidades
+                .CountAsync(oh => oh.IdOferta == id);
+
+            if (cantidad <= 1)
+            {
+                return Conflict(new
+                {
+                    mensaje = "La oferta debe conservar al menos una habilidad."
+                });
+            }
+
             _context.OfertaHabilidades.Remove(asignacion);
 
             await _context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
 
             return NoContent();
         }

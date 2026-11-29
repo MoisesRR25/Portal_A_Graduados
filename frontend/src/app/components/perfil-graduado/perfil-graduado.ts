@@ -67,14 +67,19 @@ export class PerfilGraduado implements OnInit {
   errorFormulario = '';
   errorArchivo = '';
 
-  anios: number[] = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+  anios: number[] = Array.from(
+    { length: new Date().getFullYear() - 1950 + 1 },
+    (_, i) => new Date().getFullYear() - i
+  );
   readonly estadosAcademicos = ['Graduado', 'Egresado'];
   readonly estadosLaborales = [
     'Empleado en TI',
     'Fuera de TI',
     'Emprendedor',
     'Buscando empleo',
-    'Estudiando'
+    'Estudiando',
+    'Empleado',
+    'Desempleado'
   ];
 
   perfil: GraduadoPerfilActualizar = {

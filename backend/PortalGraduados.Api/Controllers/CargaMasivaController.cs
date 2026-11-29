@@ -256,7 +256,7 @@ namespace PortalGraduados.Api.Controllers
                     !int.TryParse(
                         resultado.Anio,
                         out _) ||
-                    int.Parse(resultado.Anio) < 1990 ||
+                    int.Parse(resultado.Anio) < 1950 ||
                     int.Parse(resultado.Anio) >
                         DateTime.UtcNow.Year)
                 {
@@ -272,6 +272,33 @@ namespace PortalGraduados.Api.Controllers
                 {
                     resultado.Errores.Add(
                         "El estado laboral es obligatorio y admite hasta 30 caracteres.");
+                }
+
+                var estadosValidos = new[]
+                {
+                    "Empleado en TI",
+                    "Fuera de TI",
+                    "Emprendedor",
+                    "Buscando empleo",
+                    "Estudiando",
+                    "Empleado",
+                    "Desempleado"
+                };
+
+                var estadoNormalizado = estadosValidos
+                    .FirstOrDefault(e => string.Equals(
+                        e,
+                        resultado.EstadoLaboral,
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (estadoNormalizado is null)
+                {
+                    resultado.Errores.Add(
+                        "El estado laboral no pertenece al catalogo permitido.");
+                }
+                else
+                {
+                    resultado.EstadoLaboral = estadoNormalizado;
                 }
 
                 // Los registros inválidos no se guardan.

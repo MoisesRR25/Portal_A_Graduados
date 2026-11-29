@@ -301,14 +301,14 @@
               class="input-control"
               [(ngModel)]="anioGraduacion"
               #anioControl="ngModel"
-              min="1980"
-              max="2030"
+              min="1950"
+              [max]="anioActual"
               required
             >
 
             @if (anioControl.invalid && anioControl.touched) {
               <small class="field-error">
-                Ingresa un año válido (entre 1980 y 2030).
+                Ingresa un año válido (entre 1950 y {{ anioActual }}).
               </small>
             }
 

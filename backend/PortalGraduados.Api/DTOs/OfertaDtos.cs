@@ -69,6 +69,13 @@ namespace PortalGraduados.Api.DTOs
         public string Modalidad { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La clasificacion de la oportunidad es obligatoria.")]
+        [AllowedValues(
+            "Recién graduados", "Recien graduados",
+            "Sin experiencia",
+            "Pasantía", "Pasantia",
+            "Tiempo completo", "Medio tiempo",
+            "Por proyecto", "Empleo",
+            ErrorMessage = "Selecciona una clasificacion de oferta valida.")]
         [StringLength(30, MinimumLength = 2,
             ErrorMessage = "La clasificacion debe tener entre 2 y 30 caracteres.")]
         public string ClasificacionOportunidad { get; set; } = string.Empty;
