@@ -762,6 +762,11 @@ namespace PortalGraduados.Api.Controllers
             int id,
             [FromBody] RevisionOfertaDto dto)
         {
+            if (!int.TryParse(
+                User.FindFirst("sub")?.Value,
+                out int administrador))
+                return Unauthorized();
+
             await using var transaccion =
                 await _context.Database.BeginTransactionAsync();
 
@@ -840,8 +845,19 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
-            // Oferta y notificación se guardan juntas.
+            // Oferta, notificacion e historial se guardan juntos.
             await _context.SaveChangesAsync();
+
+            await HistorialAprobacionesDb.Registrar(
+                _context,
+                "Oferta",
+                id,
+                oferta.Cargo,
+                oferta.Empresa.NombreComercial,
+                dto.Aprobada!.Value,
+                dto.Motivo,
+                administrador
+            );
 
             await NotificarGraduadosAfinesAsync(oferta);
 

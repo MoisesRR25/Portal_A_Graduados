@@ -119,9 +119,25 @@ namespace PortalGraduados.Api.DTOs
     {
     }
 
-    public class VerificacionGraduadoDto
+    public class VerificacionGraduadoDto : IValidatableObject
     {
         [Required(ErrorMessage = "Debe indicar si el perfil queda verificado (true o false).")]
         public bool? Verificado { get; set; }
+
+        [StringLength(500)]
+        public string? MotivoRechazo { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(
+            ValidationContext validationContext)
+        {
+            if (Verificado == false &&
+                (MotivoRechazo?.Trim().Length ?? 0) < 10)
+            {
+                yield return new ValidationResult(
+                    "El motivo debe contener al menos 10 caracteres.",
+                    new[] { nameof(MotivoRechazo) }
+                );
+            }
+        }
     }
 }

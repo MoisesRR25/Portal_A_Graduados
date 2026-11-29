@@ -22,6 +22,8 @@ interface SolicitudAprobacion {
   estado: PestanaAprobacion;
   motivoRechazo: string;
   requiereActivacion?: boolean;
+  administrador?: string;
+  idHistorial?: number;
 }
 
 @Component({
@@ -71,6 +73,83 @@ export class Aprobaciones implements OnInit {
   solicitudesPendientes: SolicitudAprobacion[] = [];
   historialResueltas: SolicitudAprobacion[] = [];
 
+  totalAprobadasServidor = 0;
+  totalRechazadasServidor = 0;
+
+  paginaHistorial = 1;
+  totalHistorial = 0;
+  cargandoHistorial = false;
+  errorHistorial = '';
+
+  private numeroConsultaHistorial = 0;
+
+  get paginasHistorial(): number {
+    return Math.max(1, Math.ceil(this.totalHistorial / 20));
+  }
+
+  cargarHistorial(pagina = 1): void {
+
+    const consulta = ++this.numeroConsultaHistorial;
+
+    this.paginaHistorial = pagina;
+    this.cargandoHistorial = true;
+    this.errorHistorial = '';
+
+    const estado = this.pestanaActual === 'Rechazada'
+      ? 'Rechazada'
+      : 'Aprobada';
+
+    this.http.get<{
+      aprobadas: number;
+      rechazadas: number;
+      total: number;
+      registros: SolicitudAprobacion[];
+    }>(
+      `${API_URL}/aprobaciones/historial`,
+      {
+        params: {
+          estado,
+          pagina: String(pagina),
+          tamano: '20'
+        }
+      }
+    ).subscribe({
+      next: respuesta => {
+
+        if (consulta !== this.numeroConsultaHistorial) return;
+
+        this.totalAprobadasServidor = respuesta.aprobadas;
+        this.totalRechazadasServidor = respuesta.rechazadas;
+        this.totalHistorial = respuesta.total;
+
+        this.historialResueltas = respuesta.registros.map(r => ({
+          ...r,
+          clave: `Historial-${r.idHistorial}`,
+          fecha: new Date(r.fecha).toLocaleString('es-SV')
+        }));
+
+        this.cargandoHistorial = false;
+        this.cdr.markForCheck();
+      },
+
+      error: e => {
+
+        if (consulta !== this.numeroConsultaHistorial) return;
+
+        this.cargandoHistorial = false;
+        this.errorHistorial =
+          e.error?.mensaje || 'No se pudo cargar el historial.';
+
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  irPaginaHistorial(pagina: number): void {
+    if (pagina < 1 || pagina > this.paginasHistorial) return;
+    this.cargarHistorial(pagina);
+  }
+
   ngOnInit(): void {
     const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
     const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
@@ -107,6 +186,7 @@ export class Aprobaciones implements OnInit {
   }
 
   cargarPendientes(pagina = this.pagina, tamano = this.tamano): void {
+    this.cargarHistorial(1);
     this.pagina = pagina;
     this.tamano = tamano;
     this.cargando = true;
@@ -115,7 +195,7 @@ export class Aprobaciones implements OnInit {
     forkJoin({
       empresas: this.http
         .get<unknown>(`${API_URL}/empresas`, {
-          params: this.crearParams({ aprobada: 'false' }),
+          params: this.crearParams({ aprobada: 'false', soloPendientes: 'true' }),
           observe: 'response'
         })
         .pipe(catchError(() => of(null))),
@@ -127,7 +207,7 @@ export class Aprobaciones implements OnInit {
         .pipe(catchError(() => of(null))),
       graduados: this.http
         .get<unknown>(`${API_URL}/graduados`, {
-          params: this.crearParams({ verificado: 'false' }),
+          params: this.crearParams({ verificado: 'false', soloPendientes: 'true' }),
           observe: 'response'
         })
         .pipe(catchError(() => of(null))),
@@ -313,11 +393,11 @@ export class Aprobaciones implements OnInit {
   }
 
   get totalAprobadas(): number {
-    return this.historialResueltas.filter(s => s.estado === 'Aprobada').length;
+    return this.totalAprobadasServidor;
   }
 
   get totalRechazadas(): number {
-    return this.historialResueltas.filter(s => s.estado === 'Rechazada').length;
+    return this.totalRechazadasServidor;
   }
 
   get solicitudesVisibles(): SolicitudAprobacion[] {
@@ -374,6 +454,7 @@ export class Aprobaciones implements OnInit {
   seleccionarPestana(pestana: PestanaAprobacion): void {
     this.pestanaActual = pestana;
     this.mensajeResultado = '';
+    this.cargarHistorial(1);
   }
 
   revisarSolicitud(solicitud: SolicitudAprobacion): void {
@@ -515,7 +596,7 @@ export class Aprobaciones implements OnInit {
       return;
     }
 
-    this.finalizarAccion(solicitud, accion, motivo);
+    this.errorMotivo = 'Los reportes requieren una revision en el servidor.';
   }
 
   private finalizarAccion(
@@ -523,16 +604,7 @@ export class Aprobaciones implements OnInit {
     accion: AccionSolicitud,
     motivo: string
   ): void {
-    const nuevoEstado: PestanaAprobacion = accion === 'Aprobar' ? 'Aprobada' : 'Rechazada';
 
-    this.historialResueltas = [
-      {
-        ...solicitud,
-        estado: nuevoEstado,
-        motivoRechazo: accion === 'Rechazar' ? motivo : ''
-      },
-      ...this.historialResueltas.filter(item => item.clave !== solicitud.clave)
-    ];
 
     this.mensajeResultado =
       accion === 'Aprobar'

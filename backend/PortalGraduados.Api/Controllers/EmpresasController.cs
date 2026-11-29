@@ -79,9 +79,22 @@ namespace PortalGraduados.Api.Controllers
         [Authorize(Roles = Administrador)]
         [HttpGet]
         public async Task<ActionResult<IEnumerable<EmpresaDto>>>
-            Listar([FromQuery] bool? aprobada)
+            Listar(
+                [FromQuery] bool? aprobada,
+                [FromQuery] bool soloPendientes = false)
         {
             var consulta = _context.Empresas.AsNoTracking();
+
+            if (soloPendientes)
+            {
+                var rechazadas =
+                    HistorialAprobacionesDb.Rechazadas(
+                        _context, "Empresa");
+
+                consulta = consulta.Where(e =>
+                    !e.EstadoAprobacion &&
+                    !rechazadas.Contains(e.IdEmpresa));
+            }
 
             if (aprobada.HasValue)
             {
@@ -305,6 +318,21 @@ namespace PortalGraduados.Api.Controllers
                 int id,
                 [FromBody] AprobacionEmpresaDto dto)
         {
+            if (!int.TryParse(
+                User.FindFirst("sub")?.Value,
+                out int administrador))
+                return Unauthorized();
+
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_empresa AS "Value"
+                FROM public.empresa
+                WHERE id_empresa = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var empresa = await _context.Empresas
                 .Include(e => e.Usuario)
                 .FirstOrDefaultAsync(e =>
@@ -318,8 +346,36 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
+            var aprobada = dto.Aprobada!.Value;
+
+            var yaRechazada = await HistorialAprobacionesDb
+                .Rechazadas(_context, "Empresa")
+                .AnyAsync(x => x == id);
+
+            if ((aprobada && empresa.EstadoAprobacion) ||
+                (!aprobada && !empresa.EstadoAprobacion && yaRechazada))
+            {
+                return Conflict(new
+                {
+                    mensaje = "La decision ya fue registrada."
+                });
+            }
+
             await _context.Database.ExecuteSqlInterpolatedAsync(
-                $"CALL public.sp_aprobar_empresa({id}, {dto.Aprobada!.Value})");
+                $"CALL public.sp_aprobar_empresa({id}, {aprobada})");
+
+            await HistorialAprobacionesDb.Registrar(
+                _context,
+                "Empresa",
+                id,
+                empresa.NombreComercial,
+                empresa.RazonSocial,
+                aprobada,
+                dto.MotivoRechazo,
+                administrador
+            );
+
+            await transaccion.CommitAsync();
 
             var respuesta = await _context.Empresas
                 .AsNoTracking()

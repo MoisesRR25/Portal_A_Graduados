@@ -334,11 +334,24 @@
 
       </div>
 
-      @if (cargando) {
+      @if (cargando || (pestanaActual !== 'Pendiente' && cargandoHistorial)) {
 
         <p class="page-subtitle">Cargando solicitudes...</p>
 
       } @else {
+
+        @if (pestanaActual !== 'Pendiente' && errorHistorial) {
+          <p class="rejection-note" role="alert">
+            {{ errorHistorial }}
+          </p>
+          <button
+            type="button"
+            class="btn-review"
+            (click)="cargarHistorial(1)"
+          >
+            Reintentar
+          </button>
+        }
 
         <!-- LISTADO DE SOLICITUDES -->
         <section class="approvals-list">
@@ -405,6 +418,12 @@
                   ·
                   {{ solicitud.fecha }}
                 </p>
+
+                @if (solicitud.administrador) {
+                  <p>
+                    Responsable: {{ solicitud.administrador }}
+                  </p>
+                }
 
                 @if (
                   solicitud.estado === 'Rechazada' &&
@@ -491,7 +510,7 @@
                 </h2>
 
                 <p>
-                  Las solicitudes aprobadas durante esta sesión aparecerán aquí.
+                  Las decisiones aprobadas se conservan en el historial del portal.
                 </p>
 
               } @else {
@@ -501,7 +520,7 @@
                 </h2>
 
                 <p>
-                  Las solicitudes rechazadas durante esta sesión aparecerán aquí.
+                  Las decisiones rechazadas se conservan junto con su motivo.
                 </p>
 
               }
@@ -511,6 +530,38 @@
           }
 
         </section>
+
+        @if (
+          pestanaActual !== 'Pendiente' &&
+          !errorHistorial &&
+          paginasHistorial > 1
+        ) {
+          <div class="tabs-bar">
+
+            <button
+              type="button"
+              class="btn-review"
+              [disabled]="paginaHistorial <= 1"
+              (click)="irPaginaHistorial(paginaHistorial - 1)"
+            >
+              Anterior
+            </button>
+
+            <span>
+              Página {{ paginaHistorial }} de {{ paginasHistorial }}
+            </span>
+
+            <button
+              type="button"
+              class="btn-review"
+              [disabled]="paginaHistorial >= paginasHistorial"
+              (click)="irPaginaHistorial(paginaHistorial + 1)"
+            >
+              Siguiente
+            </button>
+
+          </div>
+        }
 
       }
 

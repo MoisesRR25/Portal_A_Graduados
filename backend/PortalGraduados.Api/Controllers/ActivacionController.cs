@@ -340,6 +340,23 @@ public class ActivacionController : ControllerBase
 
         await _context.SaveChangesAsync();
 
+        var responsable = await _context.Database.SqlQuery<int>($"""
+            SELECT emitido_por AS "Value"
+            FROM public.activacion_graduado
+            WHERE id_graduado = {id}
+            """).SingleAsync();
+
+        await HistorialAprobacionesDb.Registrar(
+            _context,
+            "Graduado",
+            id,
+            graduado.Nombres + " " + graduado.Apellidos,
+            "Activacion completada",
+            true,
+            null,
+            responsable
+        );
+
         await transaccion.CommitAsync();
 
         return Ok(new

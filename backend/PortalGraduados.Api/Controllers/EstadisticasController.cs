@@ -60,9 +60,14 @@ namespace PortalGraduados.Api.Controllers
                     g.Consentimiento &&
                     g.Usuario.EstadoCuenta);
 
+            var graduadosRechazados =
+                HistorialAprobacionesDb.Rechazadas(
+                    _context, "Graduado");
+
             var graduadosPendientes =
                 await _context.Graduados.CountAsync(g =>
-                    !g.Verificado);
+                    !g.Verificado &&
+                    !graduadosRechazados.Contains(g.IdGraduado));
 
             var totalEmpresas =
                 await _context.Empresas.CountAsync();
@@ -72,9 +77,14 @@ namespace PortalGraduados.Api.Controllers
                     e.EstadoAprobacion &&
                     e.Usuario.EstadoCuenta);
 
+            var empresasRechazadas =
+                HistorialAprobacionesDb.Rechazadas(
+                    _context, "Empresa");
+
             var empresasPendientes =
                 await _context.Empresas.CountAsync(e =>
-                    !e.EstadoAprobacion);
+                    !e.EstadoAprobacion &&
+                    !empresasRechazadas.Contains(e.IdEmpresa));
 
             var totalOfertas =
                 await _context.Ofertas.CountAsync();

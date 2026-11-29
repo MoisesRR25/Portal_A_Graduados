@@ -91,6 +91,7 @@ namespace PortalGraduados.Api.Controllers
             [FromQuery] string? estadoLaboral,
             [FromQuery] int? anioGraduacion,
             [FromQuery] bool? verificado,
+            [FromQuery] bool soloPendientes = false,
             [FromQuery] int pagina = 1,
             [FromQuery] int tamano = 20)
         {
@@ -124,6 +125,17 @@ namespace PortalGraduados.Api.Controllers
             {
                 consulta = consulta.Where(g =>
                     g.AnioGraduacion == anioGraduacion.Value);
+            }
+
+            if (soloPendientes)
+            {
+                var rechazados =
+                    HistorialAprobacionesDb.Rechazadas(
+                        _context, "Graduado");
+
+                consulta = consulta.Where(g =>
+                    !g.Verificado &&
+                    !rechazados.Contains(g.IdGraduado));
             }
 
             if (verificado.HasValue)
@@ -474,6 +486,21 @@ namespace PortalGraduados.Api.Controllers
                 int id,
                 [FromBody] VerificacionGraduadoDto dto)
         {
+            if (!int.TryParse(
+                User.FindFirst("sub")?.Value,
+                out int administrador))
+                return Unauthorized();
+
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_graduado AS "Value"
+                FROM public.graduado
+                WHERE id_graduado = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var graduado = await _context.Graduados
                 .Include(g => g.Usuario)
                 .FirstOrDefaultAsync(g =>
@@ -496,7 +523,31 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
-            graduado.Verificado = dto.Verificado.Value;
+            var aprobado = dto.Verificado.Value;
+
+            var yaRechazado = await HistorialAprobacionesDb
+                .Rechazadas(_context, "Graduado")
+                .AnyAsync(x => x == id);
+
+            if ((aprobado && graduado.Verificado) ||
+                (!aprobado && !graduado.Verificado && yaRechazado))
+            {
+                return Conflict(new
+                {
+                    mensaje = "La decision ya fue registrada."
+                });
+            }
+
+            if (!aprobado)
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                    DELETE FROM public.activacion_graduado
+                    WHERE id_graduado = {id}
+                      AND consumido_en IS NULL
+                    """);
+            }
+
+            graduado.Verificado = aprobado;
 
             graduado.Usuario.EstadoCuenta =
                 graduado.Verificado &&
@@ -504,8 +555,20 @@ namespace PortalGraduados.Api.Controllers
 
             graduado.FechaUltimaActualizacion = Ahora();
 
-            // Los cambios de usuario y perfil se guardan juntos.
             await _context.SaveChangesAsync();
+
+            await HistorialAprobacionesDb.Registrar(
+                _context,
+                "Graduado",
+                id,
+                graduado.Nombres + " " + graduado.Apellidos,
+                "Verificacion de perfil",
+                aprobado,
+                dto.MotivoRechazo,
+                administrador
+            );
+
+            await transaccion.CommitAsync();
 
             var respuesta = await _context.Graduados
                 .AsNoTracking()

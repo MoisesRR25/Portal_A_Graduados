@@ -62,9 +62,25 @@ namespace PortalGraduados.Api.DTOs
         public string TelefonoContacto { get; set; } = string.Empty;
     }
 
-    public class AprobacionEmpresaDto
+    public class AprobacionEmpresaDto : IValidatableObject
     {
         [Required(ErrorMessage = "Debe indicar si la empresa queda aprobada (true o false).")]
         public bool? Aprobada { get; set; }
+
+        [StringLength(500)]
+        public string? MotivoRechazo { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(
+            ValidationContext validationContext)
+        {
+            if (Aprobada == false &&
+                (MotivoRechazo?.Trim().Length ?? 0) < 10)
+            {
+                yield return new ValidationResult(
+                    "El motivo debe contener al menos 10 caracteres.",
+                    new[] { nameof(MotivoRechazo) }
+                );
+            }
+        }
     }
 }
