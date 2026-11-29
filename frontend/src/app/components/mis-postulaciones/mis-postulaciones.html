@@ -1,4 +1,3 @@
-
 <div class="dashboard-layout">
 
   <!-- MENÚ LATERAL -->
@@ -94,13 +93,13 @@
           🔒 Acceso y seguridad
         </button>
 
-        <a
-          routerLink="/"
-          class="nav-item text-red"
-          (click)="cerrarMenu()"
+        <button
+          type="button"
+          class="nav-item post-nav-button text-red"
+          (click)="cerrarSesion()"
         >
           🚪 Cerrar sesión
-        </a>
+        </button>
 
       </nav>
 
@@ -191,12 +190,7 @@
               </div>
 
               <p>
-
-                No hay notificaciones reales.
-
-                Esta función estará disponible
-                cuando se conecte la API.
-
+                Consulta las actualizaciones de tus postulaciones desde el resumen principal.
               </p>
 
             </div>
@@ -241,22 +235,24 @@
 
       </div>
 
-      <!-- AVISO DE DEMOSTRACIÓN -->
-      <div class="post-demo-notice">
+      @if (errorGeneral) {
+        <div class="post-demo-notice" role="alert">
+          <strong>Error:</strong> {{ errorGeneral }}
+        </div>
+      }
 
-        <strong>Modo demostración.</strong>
-
-        Se muestran las postulaciones de ejemplo
-        del graduado actual.
-
-        Las fechas, los estados y los nombres
-        de currículum son ficticios.
-
-        Todavía no se consulta información desde
-        la API ni se reciben automáticamente
-        los cambios realizados por las empresas.
-
-      </div>
+      @if (mensajeAccion) {
+        <div class="post-demo-notice" role="status">
+          <span>{{ mensajeAccion }}</span>
+          <button
+            type="button"
+            class="btn-details"
+            (click)="mensajeAccion = ''"
+          >
+            Cerrar
+          </button>
+        </div>
+      }
 
       <!-- ====================================== -->
       <!-- TARJETAS DE RESUMEN -->
@@ -279,7 +275,7 @@
 
         </div>
 
-        <!-- EN REVISIÓN -->
+        <!-- PENDIENTES / EN REVISIÓN -->
         <div class="stat-card">
 
           <span class="stat-num yellow">
@@ -289,37 +285,37 @@
           </span>
 
           <small>
-            En revisión
+            Pendientes / En revisión
           </small>
 
         </div>
 
-        <!-- PRESELECCIONADAS -->
+        <!-- ACEPTADAS -->
         <div class="stat-card">
 
           <span class="stat-num green">
 
-            {{ totalPreseleccionadas }}
+            {{ totalAceptadas }}
 
           </span>
 
           <small>
-            Preseleccionadas
+            Aceptadas
           </small>
 
         </div>
 
-        <!-- DESCARTADAS -->
+        <!-- RECHAZADAS -->
         <div class="stat-card">
 
           <span class="stat-num gray">
 
-            {{ totalDescartadas }}
+            {{ totalRechazadas }}
 
           </span>
 
           <small>
-            Descartadas
+            Rechazadas
           </small>
 
         </div>
@@ -418,31 +414,33 @@
         class="post-results-count"
         aria-live="polite"
       >
+        @if (cargando) {
+          Cargando tus postulaciones...
+        } @else {
+          Mostrando
 
-        Mostrando
+          <strong>
+            {{ postulacionesFiltradas.length }}
+          </strong>
 
-        <strong>
-          {{ postulacionesFiltradas.length }}
-        </strong>
+          de
 
-        de
+          {{ totalPostulaciones }}
 
-        {{ totalPostulaciones }}
+          postulaciones.
 
-        postulaciones de ejemplo.
+          @if (busqueda || filtroSeleccionado !== 'todas') {
 
-        @if (busqueda || filtroSeleccionado !== 'todas') {
+            <button
+              type="button"
+              class="btn-details"
+              (click)="limpiarFiltros()"
+            >
+              Limpiar filtros
+            </button>
 
-          <button
-            type="button"
-            class="btn-details"
-            (click)="limpiarFiltros()"
-          >
-            Limpiar filtros
-          </button>
-
+          }
         }
-
       </p>
 
       <p class="table-scroll-hint">
@@ -456,171 +454,184 @@
       <!-- TABLA DE POSTULACIONES -->
       <!-- ====================================== -->
 
-      <div
-        class="card table-card"
-        role="region"
-        aria-label="Tabla de postulaciones con desplazamiento horizontal"
-        tabindex="0"
-      >
+      @if (!cargando) {
+        <div
+          class="card table-card"
+          role="region"
+          aria-label="Tabla de postulaciones con desplazamiento horizontal"
+          tabindex="0"
+        >
 
-        <table class="postulations-table">
+          <table class="postulations-table">
 
-          <thead>
-
-            <tr>
-
-              <th>Empresa y Puesto</th>
-
-              <th>Fecha de postulación</th>
-
-              <th>Modalidad</th>
-
-              <th>Estado</th>
-
-              <th>Acciones</th>
-
-            </tr>
-
-          </thead>
-
-          <tbody>
-
-            @for (
-              postulacion of postulacionesFiltradas;
-              track postulacion.id
-            ) {
+            <thead>
 
               <tr>
 
-                <!-- EMPRESA Y PUESTO -->
-                <td>
+                <th>Empresa y Puesto</th>
 
-                  <div class="table-job-info">
+                <th>Fecha de postulación</th>
 
-                    <span
-                      [class]="'badge-comp ' + postulacion.color"
-                    >
+                <th>Modalidad</th>
 
-                      {{ postulacion.iniciales }}
+                <th>Estado</th>
 
-                    </span>
+                <th>Acciones</th>
 
-                    <div>
+              </tr>
 
-                      <strong>
+            </thead>
 
-                        {{ postulacion.puesto }}
+            <tbody>
 
-                      </strong>
+              @for (
+                postulacion of postulacionesFiltradas;
+                track postulacion.idPostulacion
+              ) {
 
-                      <small>
+                <tr>
 
-                        {{ postulacion.empresa }}
+                  <!-- EMPRESA Y PUESTO -->
+                  <td>
 
-                      </small>
+                    <div class="table-job-info">
+
+                      <span
+                        [class]="'badge-comp ' + postulacion.color"
+                      >
+
+                        {{ postulacion.iniciales }}
+
+                      </span>
+
+                      <div>
+
+                        <strong>
+
+                          {{ postulacion.puesto }}
+
+                        </strong>
+
+                        <small>
+
+                          {{ postulacion.empresa }}
+
+                        </small>
+
+                      </div>
 
                     </div>
 
-                  </div>
+                  </td>
 
-                </td>
+                  <!-- FECHA DE POSTULACIÓN -->
+                  <td>
 
-                <!-- FECHA DE POSTULACIÓN -->
-                <td>
+                    {{ formatearFecha(postulacion.fechaPostulacion) }}
 
-                  {{ formatearFecha(postulacion.fecha) }}
+                  </td>
 
-                </td>
+                  <!-- MODALIDAD -->
+                  <td>
 
-                <!-- MODALIDAD -->
-                <td>
+                    {{ postulacion.modalidad }}
 
-                  {{ postulacion.modalidad }}
+                  </td>
 
-                </td>
+                  <!-- ESTADO UNIFICADO -->
+                  <td>
 
-                <!-- ESTADO UNIFICADO -->
-                <td>
+                    <span
+                      class="status-badge"
+                      [class.review]="
+                        postulacion.estado === 'Pendiente' ||
+                        postulacion.estado === 'En revision'
+                      "
+                      [class.interview]="
+                        postulacion.estado === 'Aceptada'
+                      "
+                      [class.closed]="
+                        postulacion.estado === 'Rechazada'
+                      "
+                    >
 
-                  <span
-                    class="status-badge"
-                    [class.review]="
-                      postulacion.estado === 'En revisión'
-                    "
-                    [class.interview]="
-                      postulacion.estado === 'Preseleccionado'
-                    "
-                    [class.closed]="
-                      postulacion.estado === 'Descartado'
-                    "
-                  >
+                      {{ formatearEstado(postulacion.estado) }}
 
-                    {{ postulacion.estado }}
-
-                  </span>
-
-                </td>
-
-                <!-- ACCIONES -->
-                <td>
-
-                  <button
-                    type="button"
-                    class="btn-details"
-                    (click)="verDetalle(postulacion)"
-                  >
-                    Ver detalle ›
-                  </button>
-
-                </td>
-
-              </tr>
-
-            } @empty {
-
-              <!-- SIN RESULTADOS -->
-              <tr>
-
-                <td colspan="5">
-
-                  <div class="post-empty">
-
-                    <span aria-hidden="true">
-                      🔎
                     </span>
 
-                    <h3>
-                      No se encontraron postulaciones
-                    </h3>
+                  </td>
 
-                    <p>
-
-                      Prueba otra búsqueda o cambia
-                      el filtro seleccionado.
-
-                    </p>
+                  <!-- ACCIONES -->
+                  <td>
 
                     <button
                       type="button"
-                      class="post-secondary-btn"
-                      (click)="limpiarFiltros()"
+                      class="btn-details"
+                      (click)="verDetalle(postulacion)"
                     >
-                      Limpiar filtros
+                      Ver detalle ›
                     </button>
 
-                  </div>
+                  </td>
 
-                </td>
+                </tr>
 
-              </tr>
+              } @empty {
 
-            }
+                <!-- SIN RESULTADOS -->
+                <tr>
 
-          </tbody>
+                  <td colspan="5">
 
-        </table>
+                    <div class="post-empty">
 
-      </div>
+                      <span aria-hidden="true">
+                        🔎
+                      </span>
+
+                      <h3>
+                        No se encontraron postulaciones
+                      </h3>
+
+                      <p>
+                        @if (totalPostulaciones === 0) {
+                          Aún no te has postulado a ninguna oferta. Explora la bolsa de trabajo para comenzar.
+                        } @else {
+                          Prueba otra búsqueda o cambia el filtro seleccionado.
+                        }
+                      </p>
+
+                      @if (totalPostulaciones === 0) {
+                        <a
+                          routerLink="/bolsa-interna"
+                          class="post-secondary-btn"
+                        >
+                          Ir a bolsa de trabajo
+                        </a>
+                      } @else {
+                        <button
+                          type="button"
+                          class="post-secondary-btn"
+                          (click)="limpiarFiltros()"
+                        >
+                          Limpiar filtros
+                        </button>
+                      }
+
+                    </div>
+
+                  </td>
+
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+      }
 
     </div>
 
@@ -678,7 +689,7 @@
 
         </div>
 
-        <!-- DATOS DE TRAZABILIDAD - RF-19 -->
+        <!-- DATOS DE TRAZABILIDAD -->
         <dl class="post-detail-grid">
 
           <!-- IDENTIFICADOR -->
@@ -689,7 +700,7 @@
             </dt>
 
             <dd>
-              #{{ postulacion.id }}
+              #{{ postulacion.idPostulacion }}
             </dd>
 
           </div>
@@ -748,7 +759,7 @@
 
             <dd>
 
-              {{ formatearFecha(postulacion.fecha) }}
+              {{ formatearFecha(postulacion.fechaPostulacion) }}
 
             </dd>
 
@@ -781,38 +792,20 @@
               <span
                 class="status-badge"
                 [class.review]="
-                  postulacion.estado === 'En revisión'
+                  postulacion.estado === 'Pendiente' ||
+                  postulacion.estado === 'En revision'
                 "
                 [class.interview]="
-                  postulacion.estado === 'Preseleccionado'
+                  postulacion.estado === 'Aceptada'
                 "
                 [class.closed]="
-                  postulacion.estado === 'Descartado'
+                  postulacion.estado === 'Rechazada'
                 "
               >
 
-                {{ postulacion.estado }}
+                {{ formatearEstado(postulacion.estado) }}
 
               </span>
-
-            </dd>
-
-          </div>
-
-          <!-- FECHA DE ACTUALIZACIÓN -->
-          <div>
-
-            <dt>
-              Última actualización
-            </dt>
-
-            <dd>
-
-              {{
-                formatearFecha(
-                  postulacion.fechaActualizacion
-                )
-              }}
 
             </dd>
 
@@ -822,25 +815,13 @@
           <div>
 
             <dt>
-              Currículum asociado
+              Currículum enviado
             </dt>
 
             <dd>
 
-              📄 {{ postulacion.nombreCV }}
+              📄 {{ nombreArchivoCv(postulacion.cvEnviado) }}
 
-            </dd>
-
-          </div>
-
-          <div>
-
-            <dt>
-              Referencia del CV
-            </dt>
-
-            <dd>
-              Archivo de ejemplo
             </dd>
 
           </div>
@@ -864,22 +845,48 @@
 
           </p>
 
-          <p>
-
-            Los datos corresponden a una
-            demostración local.
-
-            El estado real, las fechas de
-            actualización y el currículum
-            asociado se consultarán mediante
-            la API.
-
-          </p>
-
         </div>
+
+        @if (errorModal) {
+          <p class="text-red" role="alert">
+            {{ errorModal }}
+          </p>
+        }
+
+        @if (confirmarRetiro) {
+          <p class="text-red" role="alert">
+            ¿Confirmas que deseas retirar esta postulación? Esta acción eliminará tu solicitud de la oferta.
+          </p>
+        }
 
         <!-- ACCIONES -->
         <div class="post-dialog-actions">
+
+          @if (postulacion.cvEnviado) {
+            <button
+              type="button"
+              class="post-secondary-btn"
+              [disabled]="descargandoCv"
+              (click)="descargarCvPostulacion(postulacion)"
+            >
+              {{ descargandoCv ? 'Descargando CV...' : '📥 Descargar CV enviado' }}
+            </button>
+          }
+
+          @if (puedeRetirar(postulacion)) {
+            <button
+              type="button"
+              class="post-secondary-btn text-red"
+              [disabled]="retirando"
+              (click)="retirarPostulacion()"
+            >
+              {{ retirando
+                ? 'Retirando...'
+                : confirmarRetiro
+                  ? 'Confirmar retiro'
+                  : 'Retirar postulación' }}
+            </button>
+          }
 
           <button
             type="button"
@@ -936,28 +943,8 @@
         </div>
 
         <p>
-
-          Esta es una cuenta de demostración de
-
-          <strong>
-            {{ nombreGraduado }}.
-          </strong>
-
-        </p>
-
-        <p>
-
-          Cada graduado únicamente deberá
-          consultar sus propias postulaciones.
-
-        </p>
-
-        <p>
-
-          La gestión de contraseñas, sesiones
-          y permisos estará disponible cuando
-          se conecte la autenticación real.
-
+          Sesión iniciada como <strong>{{ nombreGraduado }} · Graduado</strong>.
+          Desde aquí consultas únicamente tus propias postulaciones registradas en el sistema.
         </p>
 
         <div class="post-dialog-actions">

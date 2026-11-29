@@ -1,34 +1,25 @@
-
-import { Component, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { Graduado } from '../../models/graduado.model';
+import { Oferta } from '../../models/oferta.model';
+import { EstadoPostulacion, Postulacion } from '../../models/postulacion.model';
+import { AuthService } from '../../services/auth.service';
+import { CvService } from '../../services/cv.service';
+import { GraduadosService } from '../../services/graduados.service';
+import { OfertasService } from '../../services/ofertas.service';
+import { PostulacionesService } from '../../services/postulaciones.service';
 
-// Estados unificados con el componente candidatos.
-type EstadoPostulacion =
-  | 'En revisión'
-  | 'Preseleccionado'
-  | 'Descartado';
+type FiltroPostulaciones = 'todas' | 'activas' | 'finalizadas';
 
-type FiltroPostulaciones =
-  | 'todas'
-  | 'activas'
-  | 'finalizadas';
-
-interface Postulacion {
-  id: number;
-  graduadoId: number;
-  ofertaId: number;
+export interface PostulacionVista extends Postulacion {
   puesto: string;
   empresa: string;
   iniciales: string;
   color: string;
-  fecha: string;
   modalidad: string;
-  estado: EstadoPostulacion;
-
-  // Datos para la trazabilidad de la postulación.
-  nombreCV: string;
-  fechaActualizacion: string;
+  ubicacion: string;
 }
 
 @Component({
@@ -37,193 +28,155 @@ interface Postulacion {
   templateUrl: './mis-postulaciones.html',
   styleUrl: './mis-postulaciones.css'
 })
-export class MisPostulaciones {
+export class MisPostulaciones implements OnInit {
+  private authService = inject(AuthService);
+  private graduadosService = inject(GraduadosService);
+  private postulacionesService = inject(PostulacionesService);
+  private ofertasService = inject(OfertasService);
+  private cvService = inject(CvService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // 1. NAVEGACIÓN Y VENTANAS
-  // ==========================================
+  idGraduado = 0;
+  graduado: Graduado | null = null;
 
+  // Navegación y ventanas
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  postulacionSeleccionada: Postulacion | null = null;
+  cargando = true;
+  descargandoCv = false;
+  retirando = false;
+  confirmarRetiro = false;
 
-  // ==========================================
-  // 2. GRADUADO DE DEMOSTRACIÓN
-  // ==========================================
-  // La identidad real deberá obtenerse
-  // mediante la autenticación de la API.
+  mensajeAccion = '';
+  errorGeneral = '';
+  errorModal = '';
 
-  readonly nombreGraduado = 'Carlos Martínez';
+  postulacionSeleccionada: PostulacionVista | null = null;
 
-  private readonly graduadoIdActual = 1;
-
-  // ==========================================
-  // 3. BÚSQUEDA Y FILTROS
-  // ==========================================
-
+  // Búsqueda y filtros
   busqueda = '';
-
   filtroSeleccionado: FiltroPostulaciones = 'todas';
 
-  // ==========================================
-  // 4. POSTULACIONES DE DEMOSTRACIÓN
-  // ==========================================
-  // Estos registros son ficticios.
-  // No proceden de PostgreSQL ni de la API.
+  postulaciones: PostulacionVista[] = [];
 
-  private readonly postulacionesDemo: Postulacion[] = [
-    {
-      id: 1,
-      graduadoId: 1,
-      ofertaId: 1,
-      puesto: 'Desarrollador Frontend Jr.',
-      empresa: 'Applaudo Studios',
-      iniciales: 'AS',
-      color: 'as',
-      fecha: '2026-11-12',
-      modalidad: 'Híbrido',
-      estado: 'En revisión',
-      nombreCV: 'CV_Carlos_Martinez.pdf',
-      fechaActualizacion: '2026-11-12'
-    },
-    {
-      id: 2,
-      graduadoId: 1,
-      ofertaId: 2,
-      puesto: 'Analista de Datos',
-      empresa: 'Banco Agrícola',
-      iniciales: 'BA',
-      color: 'ba',
-      fecha: '2026-11-10',
-      modalidad: 'Presencial',
-      estado: 'Preseleccionado',
-      nombreCV: 'CV_Carlos_Martinez.pdf',
-      fechaActualizacion: '2026-11-15'
-    },
-    {
-      id: 3,
-      graduadoId: 1,
-      ofertaId: 3,
-      puesto: 'QA Tester Trainee',
-      empresa: 'Elaniin',
-      iniciales: 'EL',
-      color: 'el',
-      fecha: '2026-11-01',
-      modalidad: 'Remoto',
-      estado: 'En revisión',
-      nombreCV: 'CV_Carlos_Martinez.pdf',
-      fechaActualizacion: '2026-11-01'
-    },
-    {
-      id: 4,
-      graduadoId: 1,
-      ofertaId: 5,
-      puesto: 'Backend Developer',
-      empresa: 'Hugo App',
-      iniciales: 'HA',
-      color: 'ha',
-      fecha: '2026-10-20',
-      modalidad: 'Híbrido',
-      estado: 'Descartado',
-      nombreCV: 'CV_Carlos_Martinez.pdf',
-      fechaActualizacion: '2026-10-28'
-    },
-    {
-      id: 5,
-      graduadoId: 1,
-      ofertaId: 6,
-      puesto: 'Pasantía de Desarrollo',
-      empresa: 'Sertracen',
-      iniciales: 'SE',
-      color: 'se',
-      fecha: '2026-10-15',
-      modalidad: 'Presencial',
-      estado: 'Descartado',
-      nombreCV: 'CV_Carlos_Martinez.pdf',
-      fechaActualizacion: '2026-10-25'
-    },
+  private readonly coloresAvatar = ['as', 'ba', 'el', 'tt', 'ha', 'se'];
 
-    // Registro ficticio de otro graduado.
-    // No debe aparecer en el historial actual.
-    {
-      id: 6,
-      graduadoId: 2,
-      ofertaId: 4,
-      puesto: 'Soporte Técnico N1',
-      empresa: 'Telefónica Tech',
-      iniciales: 'TT',
-      color: 'tt',
-      fecha: '2026-11-18',
-      modalidad: 'Presencial',
-      estado: 'En revisión',
-      nombreCV: 'CV_Otro_Graduado.pdf',
-      fechaActualizacion: '2026-11-18'
+  ngOnInit(): void {
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idGraduado) {
+      this.router.navigate(['/login']);
+      return;
     }
-  ];
 
-  // ==========================================
-  // 5. POSTULACIONES DEL GRADUADO ACTUAL
-  // ==========================================
-  // Filtrado local de demostración.
-  // La API deberá verificar los permisos reales.
+    this.idGraduado = sesion.usuario.idGraduado;
+    this.cargarDatos();
+  }
 
-  readonly postulaciones: Postulacion[] =
-    this.postulacionesDemo.filter(
-      postulacion =>
-        postulacion.graduadoId === this.graduadoIdActual
-    );
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
 
-  // ==========================================
-  // 6. ESTADÍSTICAS AUTOMÁTICAS
-  // ==========================================
+    forkJoin({
+      perfil: this.graduadosService
+        .obtener(this.idGraduado)
+        .pipe(catchError(() => of(null))),
+      postulacionesResp: this.postulacionesService.listar({
+        idGraduado: this.idGraduado
+      }),
+      ofertas: this.ofertasService
+        .listar()
+        .pipe(catchError(() => of([] as Oferta[])))
+    }).subscribe({
+      next: ({ perfil, postulacionesResp, ofertas }) => {
+        if (perfil) {
+          this.graduado = perfil.graduado;
+        }
 
+        const mapaOfertas = new Map<number, Oferta>();
+        for (const oferta of ofertas ?? []) {
+          mapaOfertas.set(oferta.idOferta, oferta);
+        }
+
+        const lista = postulacionesResp.body ?? [];
+        this.postulaciones = lista.map((p, indice) =>
+          this.mapearPostulacionVista(p, mapaOfertas.get(p.idOferta), indice)
+        );
+
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje || 'No se pudieron cargar tus postulaciones.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private mapearPostulacionVista(
+    p: Postulacion,
+    oferta: Oferta | undefined,
+    indice: number
+  ): PostulacionVista {
+    const empresa = p.nombreEmpresa || oferta?.nombreEmpresa || 'Empresa';
+    const puesto = p.cargo || oferta?.cargo || `Oferta #${p.idOferta}`;
+    const palabras = empresa.trim().split(/\s+/).filter(Boolean);
+    const iniciales =
+      palabras.length >= 2
+        ? (palabras[0][0] + palabras[1][0]).toUpperCase()
+        : (palabras[0]?.slice(0, 2) || 'EM').toUpperCase();
+
+    return {
+      ...p,
+      puesto,
+      empresa,
+      iniciales,
+      color: this.coloresAvatar[indice % this.coloresAvatar.length],
+      modalidad: oferta ? this.formatearModalidad(oferta.modalidad) : 'No especificada',
+      ubicacion: oferta?.ubicacion || ''
+    };
+  }
+
+  get nombreGraduado(): string {
+    if (!this.graduado) return 'Graduado';
+    const primerNombre = this.graduado.nombres.trim().split(/\s+/)[0] || '';
+    const primerApellido = this.graduado.apellidos.trim().split(/\s+/)[0] || '';
+    return `${primerNombre} ${primerApellido}`.trim() || 'Graduado';
+  }
+
+  // Estadísticas automáticas
   get totalPostulaciones(): number {
-
     return this.postulaciones.length;
   }
 
   get totalRevision(): number {
-
     return this.postulaciones.filter(
-      p => p.estado === 'En revisión'
+      p => p.estado === 'Pendiente' || p.estado === 'En revision'
     ).length;
   }
 
-  get totalPreseleccionadas(): number {
-
-    return this.postulaciones.filter(
-      p => p.estado === 'Preseleccionado'
-    ).length;
+  get totalAceptadas(): number {
+    return this.postulaciones.filter(p => p.estado === 'Aceptada').length;
   }
 
-  get totalDescartadas(): number {
-
-    return this.postulaciones.filter(
-      p => p.estado === 'Descartado'
-    ).length;
-  }
-
-  get totalFinalizadas(): number {
-
-    return this.totalDescartadas;
+  get totalRechazadas(): number {
+    return this.postulaciones.filter(p => p.estado === 'Rechazada').length;
   }
 
   get totalActivas(): number {
-
-    return (
-      this.totalRevision +
-      this.totalPreseleccionadas
-    );
+    return this.totalRevision;
   }
 
-  // ==========================================
-  // 7. NORMALIZAR TEXTO
-  // ==========================================
+  get totalFinalizadas(): number {
+    return this.totalAceptadas + this.totalRechazadas;
+  }
 
+  // Normalizar texto
   private normalizar(texto: string): string {
-
     return texto
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -231,231 +184,235 @@ export class MisPostulaciones {
       .trim();
   }
 
-  // ==========================================
-  // 8. BÚSQUEDA Y FILTRADO
-  // ==========================================
-
-  get postulacionesFiltradas(): Postulacion[] {
-
-    const texto = this.normalizar(this.busqueda);
-
-    return this.postulaciones.filter(postulacion => {
-
-      const contenido = this.normalizar([
-        postulacion.empresa,
-        postulacion.puesto,
-        postulacion.modalidad,
-        postulacion.estado
-      ].join(' '));
-
-      const coincideBusqueda =
-        !texto || contenido.includes(texto);
-
-      let coincideEstado = true;
-
-      // Las postulaciones activas son aquellas
-      // en revisión o preseleccionadas.
-
-      if (this.filtroSeleccionado === 'activas') {
-
-        coincideEstado =
-          postulacion.estado === 'En revisión' ||
-          postulacion.estado === 'Preseleccionado';
-      }
-
-      // Las postulaciones descartadas se conservan
-      // en el historial de procesos finalizados.
-
-      if (this.filtroSeleccionado === 'finalizadas') {
-
-        coincideEstado =
-          postulacion.estado === 'Descartado';
-      }
-
-      return coincideBusqueda && coincideEstado;
-
-    }).sort((a, b) => {
-
-      // Ordenar por fecha de postulación,
-      // desde la más reciente hasta la más antigua.
-      // Las fechas se almacenan en formato ISO.
-
-      return b.fecha.localeCompare(a.fecha);
-    });
+  formatearModalidad(modalidad: string): string {
+    return this.normalizar(modalidad) === 'hibrido' ? 'Híbrido' : modalidad;
   }
 
-  // ==========================================
-  // 9. SELECCIONAR FILTRO
-  // ==========================================
+  formatearEstado(estado: EstadoPostulacion): string {
+    return estado === 'En revision' ? 'En revisión' : estado;
+  }
 
-  seleccionarFiltro(
-    filtro: FiltroPostulaciones
-  ): void {
+  nombreArchivoCv(ruta: string | null | undefined): string {
+    if (!ruta) return 'CV del perfil';
+    return ruta.split(/[\\/]/).pop() || 'CV_Graduado.pdf';
+  }
 
+  // Búsqueda y filtrado
+  get postulacionesFiltradas(): PostulacionVista[] {
+    const texto = this.normalizar(this.busqueda);
+
+    return this.postulaciones
+      .filter(postulacion => {
+        const contenido = this.normalizar(
+          [
+            postulacion.empresa,
+            postulacion.puesto,
+            postulacion.modalidad,
+            this.formatearEstado(postulacion.estado)
+          ].join(' ')
+        );
+
+        const coincideBusqueda = !texto || contenido.includes(texto);
+
+        let coincideEstado = true;
+        if (this.filtroSeleccionado === 'activas') {
+          coincideEstado =
+            postulacion.estado === 'Pendiente' ||
+            postulacion.estado === 'En revision';
+        } else if (this.filtroSeleccionado === 'finalizadas') {
+          coincideEstado =
+            postulacion.estado === 'Aceptada' ||
+            postulacion.estado === 'Rechazada';
+        }
+
+        return coincideBusqueda && coincideEstado;
+      })
+      .sort(
+        (a, b) =>
+          Date.parse(b.fechaPostulacion) - Date.parse(a.fechaPostulacion) ||
+          b.idPostulacion - a.idPostulacion
+      );
+  }
+
+  seleccionarFiltro(filtro: FiltroPostulaciones): void {
     this.filtroSeleccionado = filtro;
   }
 
-  limpiarBusqueda(): void {
-
-    this.busqueda = '';
-  }
-
   limpiarFiltros(): void {
-
     this.busqueda = '';
-
     this.filtroSeleccionado = 'todas';
   }
 
-  // ==========================================
-  // 10. FORMATEAR FECHAS
-  // ==========================================
-
   formatearFecha(fecha: string): string {
-
-    const fechaConvertida = new Date(
-      fecha + 'T00:00:00'
-    );
+    if (!fecha) return 'Fecha no disponible';
+    const valor = fecha.includes('T') ? fecha : `${fecha}T00:00:00`;
+    const fechaConvertida = new Date(valor);
 
     if (Number.isNaN(fechaConvertida.getTime())) {
-      return 'Fecha no disponible';
+      return fecha;
     }
 
-    return fechaConvertida.toLocaleDateString(
-      'es-SV',
-      {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      }
-    );
+    return fechaConvertida.toLocaleDateString('es-SV', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
   }
 
-  // ==========================================
-  // 11. DESCRIPCIÓN DEL ESTADO
-  // ==========================================
-
-  obtenerDescripcionEstado(
-    estado: EstadoPostulacion
-  ): string {
-
+  obtenerDescripcionEstado(estado: EstadoPostulacion): string {
     switch (estado) {
-
-      case 'En revisión':
-
-        return (
-          'Tu postulación está disponible para que ' +
-          'la empresa revise tu perfil y currículum.'
-        );
-
-      case 'Preseleccionado':
-
-        return (
-          'Tu candidatura fue preseleccionada por ' +
-          'la empresa. Esto no significa que ya ' +
-          'exista una contratación o entrevista programada.'
-        );
-
-      case 'Descartado':
-
-        return (
-          'Tu candidatura no continuará en este ' +
-          'proceso de selección. El registro se ' +
-          'conserva en tu historial de postulaciones.'
-        );
-
+      case 'Pendiente':
+        return 'Tu solicitud fue recibida y está pendiente de revisión por parte de la empresa.';
+      case 'En revision':
+        return 'La empresa está revisando tu perfil profesional y el currículum enviado.';
+      case 'Aceptada':
+        return '¡Felicidades! La empresa aceptó tu candidatura para continuar con el proceso.';
+      case 'Rechazada':
+        return 'Tu candidatura no continuará en este proceso de selección. El registro permanece en tu historial.';
       default:
-
         return 'Estado no disponible.';
     }
   }
 
-  // ==========================================
-  // 12. DETALLE DE POSTULACIÓN
-  // ==========================================
+  puedeRetirar(postulacion: PostulacionVista): boolean {
+    return (
+      postulacion.estado === 'Pendiente' ||
+      postulacion.estado === 'En revision'
+    );
+  }
 
-  verDetalle(postulacion: Postulacion): void {
-
-    // Comprobar que la postulación pertenezca
-    // al graduado actual de la demostración.
-
-    const postulacionAutorizada =
-      this.postulaciones.find(
-        elemento => elemento.id === postulacion.id
-      );
-
-    if (!postulacionAutorizada) {
-      return;
-    }
-
-    this.postulacionSeleccionada =
-      postulacionAutorizada;
-
+  // Detalle de postulación
+  verDetalle(postulacion: PostulacionVista): void {
+    this.errorModal = '';
+    this.confirmarRetiro = false;
+    this.postulacionSeleccionada = postulacion;
     this.cerrarNotificaciones();
     this.cerrarSeguridad();
+
+    // Si la modalidad aún no estaba cargada (por ejemplo, oferta cerrada), consultar detalle
+    if (postulacion.modalidad === 'No especificada') {
+      this.ofertasService.detalle(postulacion.idOferta).subscribe({
+        next: (det) => {
+          const modalidad = this.formatearModalidad(det.oferta.modalidad);
+          const ubicacion = det.oferta.ubicacion || '';
+          this.postulaciones = this.postulaciones.map(item =>
+            item.idPostulacion === postulacion.idPostulacion
+              ? { ...item, modalidad, ubicacion }
+              : item
+          );
+          if (
+            this.postulacionSeleccionada?.idPostulacion ===
+            postulacion.idPostulacion
+          ) {
+            this.postulacionSeleccionada = {
+              ...this.postulacionSeleccionada,
+              modalidad,
+              ubicacion
+            };
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {}
+      });
+    }
   }
 
   cerrarDetalle(): void {
-
     this.postulacionSeleccionada = null;
+    this.confirmarRetiro = false;
+    this.errorModal = '';
   }
 
-  // ==========================================
-  // 13. MENÚ MÓVIL
-  // ==========================================
+  descargarCvPostulacion(postulacion: PostulacionVista): void {
+    if (this.descargandoCv) return;
+    this.descargandoCv = true;
+    this.errorModal = '';
+
+    this.cvService.descargar(postulacion.idPostulacion).subscribe({
+      next: (blob) => {
+        this.cvService.guardarBlobComoArchivo(
+          blob,
+          this.nombreArchivoCv(postulacion.cvEnviado)
+        );
+        this.descargandoCv = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.descargandoCv = false;
+        this.errorModal =
+          e.error?.mensaje || 'No se pudo descargar el currículum asociado.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  retirarPostulacion(): void {
+    if (!this.postulacionSeleccionada || this.retirando) return;
+
+    if (!this.confirmarRetiro) {
+      this.confirmarRetiro = true;
+      return;
+    }
+
+    const objetivo = this.postulacionSeleccionada;
+    this.retirando = true;
+    this.errorModal = '';
+
+    this.postulacionesService.retirar(objetivo.idPostulacion).subscribe({
+      next: () => {
+        this.postulaciones = this.postulaciones.filter(
+          p => p.idPostulacion !== objetivo.idPostulacion
+        );
+        this.retirando = false;
+        this.mensajeAccion = `Retiraste tu postulación a «${objetivo.puesto}» en ${objetivo.empresa}.`;
+        this.cerrarDetalle();
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.retirando = false;
+        this.errorModal =
+          e.error?.mensaje || 'No se pudo retirar la postulación.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
+  }
 
   alternarMenu(): void {
-
     this.menuAbierto = !this.menuAbierto;
-
     this.notificacionesAbiertas = false;
   }
 
   cerrarMenu(): void {
-
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // 14. NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
-
     this.notificacionesAbiertas = false;
   }
 
-  // ==========================================
-  // 15. ACCESO Y SEGURIDAD
-  // ==========================================
-
   abrirSeguridad(): void {
-
     this.seguridadAbierta = true;
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarDetalle();
   }
 
   cerrarSeguridad(): void {
-
     this.seguridadAbierta = false;
   }
 
-  // ==========================================
-  // 16. CERRAR CON ESCAPE
-  // ==========================================
-
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarDetalle();
