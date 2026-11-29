@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -45,6 +45,10 @@ export class Aprobaciones implements OnInit {
   enviandoAccion = false;
   errorGeneral = '';
 
+  pagina = 1;
+  tamano = 20;
+  totalPendientesServidor = 0;
+
   pestanaActual: PestanaAprobacion = 'Pendiente';
 
   solicitudDetalle: SolicitudAprobacion | null = null;
@@ -70,39 +74,88 @@ export class Aprobaciones implements OnInit {
     }
 
     this.correoAdmin = correo;
-    this.cargarPendientes();
+    this.cargarPendientes(this.pagina, this.tamano);
   }
 
-  cargarPendientes(): void {
+  private crearParams(extras: Record<string, string>): HttpParams {
+    let params = new HttpParams()
+      .set('pagina', String(this.pagina))
+      .set('tamano', String(this.tamano));
+
+    for (const [clave, valor] of Object.entries(extras)) {
+      params = params.set(clave, valor);
+    }
+
+    return params;
+  }
+
+  private leerTotalHeader(headers: { get(name: string): string | null }, fallback: number): number {
+    const rawTotal = headers.get('X-Total-Count');
+    const parsed = Number(rawTotal);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  }
+
+  cargarPendientes(pagina = this.pagina, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
     this.cargando = true;
     this.errorGeneral = '';
 
     forkJoin({
       empresas: this.http
-        .get<unknown>(`${API_URL}/empresas?aprobada=false`)
-        .pipe(catchError(() => of([] as unknown[]))),
+        .get<unknown>(`${API_URL}/empresas`, {
+          params: this.crearParams({ aprobada: 'false' }),
+          observe: 'response'
+        })
+        .pipe(catchError(() => of(null))),
       ofertas: this.http
-        .get<unknown>(`${API_URL}/ofertas?estado=En%20revision`)
-        .pipe(catchError(() => of([] as unknown[]))),
+        .get<unknown>(`${API_URL}/ofertas`, {
+          params: this.crearParams({ estado: 'En revision' }),
+          observe: 'response'
+        })
+        .pipe(catchError(() => of(null))),
       graduados: this.http
-        .get<unknown>(`${API_URL}/graduados?verificado=false`)
-        .pipe(catchError(() => of([] as unknown[]))),
+        .get<unknown>(`${API_URL}/graduados`, {
+          params: this.crearParams({ verificado: 'false' }),
+          observe: 'response'
+        })
+        .pipe(catchError(() => of(null))),
       reportes: this.http
-        .get<unknown>(`${API_URL}/reportes?soloPendientes=true`)
-        .pipe(catchError(() => of([] as unknown[])))
+        .get<unknown>(`${API_URL}/reportes`, {
+          params: this.crearParams({ soloPendientes: 'true' }),
+          observe: 'response'
+        })
+        .pipe(catchError(() => of(null)))
     }).subscribe({
       next: ({ empresas, ofertas, graduados, reportes }) => {
-        const listaEmpresas = this.mapearEmpresas(empresas);
-        const listaOfertas = this.mapearOfertas(ofertas);
-        const listaGraduados = this.mapearGraduados(graduados);
-        const listaReportes = this.mapearReportes(reportes);
+        const listaEmpresas = this.mapearEmpresas(empresas?.body);
+        const listaOfertas = this.mapearOfertas(ofertas?.body);
+        const listaGraduados = this.mapearGraduados(graduados?.body);
+        const listaReportes = this.mapearReportes(reportes?.body);
 
-        this.solicitudesPendientes = [
+        const combinadas = [
           ...listaEmpresas,
           ...listaOfertas,
           ...listaGraduados,
           ...listaReportes
         ];
+
+        const totalEmpresas = empresas
+          ? this.leerTotalHeader(empresas.headers, listaEmpresas.length)
+          : 0;
+        const totalOfertas = ofertas
+          ? this.leerTotalHeader(ofertas.headers, listaOfertas.length)
+          : 0;
+        const totalGraduados = graduados
+          ? this.leerTotalHeader(graduados.headers, listaGraduados.length)
+          : 0;
+        const totalReportes = reportes
+          ? this.leerTotalHeader(reportes.headers, listaReportes.length)
+          : 0;
+
+        this.solicitudesPendientes = combinadas;
+        this.totalPendientesServidor =
+          totalEmpresas + totalOfertas + totalGraduados + totalReportes;
 
         this.cargando = false;
         this.cdr.markForCheck();
@@ -244,7 +297,7 @@ export class Aprobaciones implements OnInit {
   }
 
   get totalPendientes(): number {
-    return this.solicitudesPendientes.length;
+    return this.totalPendientesServidor;
   }
 
   get totalAprobadas(): number {
@@ -433,7 +486,7 @@ export class Aprobaciones implements OnInit {
         : `La solicitud "${solicitud.titulo}" fue rechazada correctamente.`;
 
     this.cancelarAccion();
-    this.cargarPendientes();
+    this.cargarPendientes(this.pagina, this.tamano);
   }
 
   private manejarErrorAccion(e: unknown): void {

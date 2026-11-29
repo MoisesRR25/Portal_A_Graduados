@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -32,6 +32,20 @@ interface HistorialCarga {
   estado: string;
 }
 
+interface CargaRespuesta {
+  idCarga: number;
+  totalRegistros: number;
+  totalCargados: number;
+  totalRechazados: number;
+  fechaCarga: string;
+  resultados: {
+    fila: number;
+    errores: string[];
+    idGraduado: number | null;
+    estado: string;
+  }[];
+}
+
 @Component({
   selector: 'app-carga-masiva',
   imports: [RouterLink],
@@ -51,6 +65,7 @@ export class CargaMasiva implements OnInit {
   seguridadAbierta = false;
 
   readonly tamanoMaximo = 10 * 1024 * 1024;
+  readonly maxRegistros = 500;
   readonly anioActual = new Date().getFullYear();
   private readonly formatoCarnet = /^[A-Z]{2}\d{5}$/;
 
@@ -69,6 +84,10 @@ export class CargaMasiva implements OnInit {
   registros: RegistroGraduado[] = [];
   historialCargas: HistorialCarga[] = [];
 
+  pagina = 1;
+  tamano = 10;
+  totalHistorialServidor = 0;
+
   soloErrores = false;
   limiteVistaPrevia = 10;
   confirmacionAbierta = false;
@@ -79,43 +98,79 @@ export class CargaMasiva implements OnInit {
     const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
     const correo = typeof usuarioRaw?.['correo'] === 'string' ? usuarioRaw['correo'] : '';
 
-    if (!sesionRaw || (rol && rol !== 'Administrador')) {
+    if (!sesionRaw || (rol && rol !== 'Administrador de la Escuela')) {
       this.router.navigate(['/login']);
       return;
     }
 
     this.correoAdmin = correo;
-    this.cargarHistorial();
+    this.cargarHistorial(this.pagina, this.tamano);
   }
 
-  cargarHistorial(): void {
-    this.http.get<unknown>(`${API_URL}/carga-masiva`).subscribe({
-      next: (raw) => {
-        this.historialCargas = this.normalizarHistorial(raw);
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.cdr.markForCheck();
+  cargarHistorial(pagina = this.pagina, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
+
+    const params = new HttpParams()
+      .set('pagina', String(this.pagina))
+      .set('tamano', String(this.tamano));
+
+    this.http
+      .get<unknown>(`${API_URL}/carga-masiva`, {
+        params,
+        observe: 'response'
+      })
+      .subscribe({
+        next: (resp) => {
+          const items = this.normalizarHistorial(resp.body);
+          const headerTotal = Number(resp.headers.get('X-Total-Count'));
+          this.historialCargas = items;
+          this.totalHistorialServidor = Number.isFinite(headerTotal) && headerTotal >= 0
+            ? headerTotal
+            : items.length;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  get totalPaginasHistorial(): number {
+    return Math.max(1, Math.ceil(this.totalHistorialServidor / this.tamano));
+  }
+
+  private extraerArreglo(raw: unknown): unknown[] {
+    if (Array.isArray(raw)) {
+      return raw;
+    }
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      for (const clave of ['data', 'items', 'resultados', 'cargas']) {
+        if (Array.isArray(obj[clave])) {
+          return obj[clave] as unknown[];
+        }
       }
-    });
+    }
+    return [];
   }
 
   private normalizarHistorial(raw: unknown): HistorialCarga[] {
-    if (!Array.isArray(raw)) {
-      return [];
-    }
+    const lista = this.extraerArreglo(raw);
 
-    return raw.map((item, idx) => {
+    return lista.map((item, idx) => {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      const total = Number(obj['total'] ?? obj['totalRegistros'] ?? 0);
-      const validos = Number(obj['validos'] ?? obj['registrosValidos'] ?? obj['insertados'] ?? 0);
+      const total = Number(obj['totalRegistros'] ?? obj['total'] ?? 0);
+      const validos = Number(
+        obj['totalCargados'] ?? obj['validos'] ?? obj['registrosValidos'] ?? obj['insertados'] ?? 0
+      );
       const rechazados = Number(
-        obj['rechazados'] ?? obj['registrosRechazados'] ?? obj['errores'] ?? 0
+        obj['totalRechazados'] ?? obj['rechazados'] ?? obj['registrosRechazados'] ?? obj['errores'] ?? 0
       );
 
       return {
         id: String(obj['idCarga'] ?? obj['id'] ?? idx + 1),
-        archivo: String(obj['nombreArchivo'] ?? obj['archivo'] ?? `Carga #${idx + 1}`),
+        archivo: String(obj['nombreArchivo'] ?? obj['archivo'] ?? `Carga #${obj['idCarga'] ?? idx + 1}`),
         fecha: String(obj['fechaCarga'] ?? obj['fecha'] ?? 'Reciente'),
         total: Number.isFinite(total) ? total : 0,
         validos: Number.isFinite(validos) ? validos : 0,
@@ -288,16 +343,12 @@ export class CargaMasiva implements OnInit {
       ];
 
       const exportarExcel: any = writeExcelFile;
-      const resultado: unknown = await exportarExcel([encabezados], {
+      await exportarExcel([encabezados], {
         sheet: 'Graduados',
         columns: columnas,
         stickyRowsCount: 1,
         fileName: 'plantilla_graduados.xlsx'
       });
-
-      if (resultado instanceof Blob) {
-        this.descargarBlob(resultado, 'plantilla_graduados.xlsx');
-      }
 
       this.mensajeInformativo =
         'Se generó la plantilla Excel. Completa los datos debajo de los encabezados y conserva el formato .xlsx.';
@@ -525,8 +576,8 @@ export class CargaMasiva implements OnInit {
 
         if (!estadoLaboral) {
           errores.push('Estado laboral obligatorio');
-        } else if (estadoLaboral.length > 80) {
-          errores.push('Estado laboral demasiado largo');
+        } else if (estadoLaboral.length > 30) {
+          errores.push('Estado laboral demasiado largo (máximo 30 caracteres)');
         }
 
         resultados.push({
@@ -538,6 +589,12 @@ export class CargaMasiva implements OnInit {
           estadoLaboral,
           errores
         });
+      }
+
+      if (resultados.length > this.maxRegistros) {
+        this.errorArchivo =
+          `El archivo supera el máximo de ${this.maxRegistros} registros por carga.`;
+        return;
       }
 
       if (resultados.length === 0) {
@@ -711,47 +768,50 @@ export class CargaMasiva implements OnInit {
       return;
     }
 
-    const registrosValidos = this.registros
-      .filter(registro => registro.errores.length === 0)
-      .map(registro => ({
-        nombreCompleto: registro.nombre,
-        correo: registro.correo,
-        carnet: registro.carnet,
-        anioGraduacion: Number(registro.anio),
-        estadoLaboral: registro.estadoLaboral
-      }));
+    const filas = this.registros.map(r => ({
+      fila: r.fila,
+      nombre: r.nombre,
+      correo: r.correo,
+      carnet: r.carnet,
+      anio: r.anio,
+      estadoLaboral: r.estadoLaboral
+    }));
+
+    if (filas.length > this.maxRegistros) {
+      this.errorArchivo =
+        `El archivo supera el máximo de ${this.maxRegistros} registros por carga.`;
+      this.cerrarConfirmacion();
+      return;
+    }
 
     this.enviandoCarga = true;
     this.errorArchivo = '';
     this.cdr.markForCheck();
 
     this.http
-      .post(`${API_URL}/carga-masiva`, {
-        nombreArchivo: this.nombreArchivo,
-        registros: registrosValidos
-      })
+      .post<CargaRespuesta>(`${API_URL}/carga-masiva`, { registros: filas })
       .subscribe({
-        next: () => {
+        next: r => {
           this.enviandoCarga = false;
           this.cargaCompletada = true;
-          this.mensajeInformativo = `Carga masiva enviada correctamente (${registrosValidos.length} ${
-            registrosValidos.length === 1 ? 'registro válido' : 'registros válidos'
-          }).`;
+
+          for (const res of r.resultados ?? []) {
+            const reg = this.registros.find(g => g.fila === res.fila);
+            if (reg && res.errores?.length) {
+              reg.errores = Array.from(new Set([...reg.errores, ...res.errores]));
+            }
+          }
+
+          this.mensajeInformativo =
+            `Carga procesada por el servidor: ${r.totalCargados} cargados y ${r.totalRechazados} rechazados.`;
           this.cerrarConfirmacion();
-          this.cargarHistorial();
+          this.cargarHistorial(1, this.tamano);
           this.cdr.markForCheck();
         },
-        error: (e: unknown) => {
-          const errObj = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
-          const errBody = (errObj['error'] && typeof errObj['error'] === 'object'
-            ? errObj['error']
-            : {}) as Record<string, unknown>;
-
+        error: (e: any) => {
           this.enviandoCarga = false;
           this.errorArchivo =
-            typeof errBody['mensaje'] === 'string'
-              ? errBody['mensaje']
-              : 'No se pudo enviar la carga masiva al servidor.';
+            e?.error?.mensaje || 'No se pudo enviar la carga masiva al servidor.';
           this.cerrarConfirmacion();
           this.cdr.markForCheck();
         }

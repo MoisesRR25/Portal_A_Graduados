@@ -198,7 +198,7 @@
                 </span>
 
                 <strong>
-                  Cargas registradas: {{ historialCargas.length }}
+                  Cargas en servidor: {{ totalHistorialServidor }}
                 </strong>
 
                 <p>
@@ -351,7 +351,7 @@
 
           <p>
             O selecciona un archivo desde tu equipo
-            (.xlsx, máximo 10 MB).
+            (.xlsx, máximo 10 MB y hasta {{ maxRegistros }} registros).
           </p>
 
           <!-- SELECTOR DE ARCHIVOS -->
@@ -471,15 +471,16 @@
             <li>
 
               El nombre completo y el estado
-              laboral son obligatorios.
+              laboral son obligatorios (estado laboral
+              hasta 30 caracteres).
 
             </li>
 
             <li>
 
-              Los registros deben estar en la
-              primera hoja del Excel.
-              Se admiten archivos de hasta 10 MB.
+              Máximo {{ maxRegistros }} registros por archivo
+              en la primera hoja del Excel, con tamaño
+              hasta 10 MB.
 
             </li>
 
@@ -661,7 +662,7 @@
               <h2>Historial de cargas masivas</h2>
 
               <p class="card-sub">
-                Cargas registradas en el sistema
+                Página {{ pagina }} de {{ totalPaginasHistorial }} · Total en servidor: {{ totalHistorialServidor }}
               </p>
 
             </div>
@@ -717,6 +718,36 @@
               </tbody>
 
             </table>
+
+          </div>
+
+          <div class="preview-actions">
+
+            <span>
+              Mostrando {{ historialCargas.length }} de {{ totalHistorialServidor }} cargas en servidor
+            </span>
+
+            <div class="preview-buttons">
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="pagina <= 1"
+                (click)="cargarHistorial(pagina - 1, tamano)"
+              >
+                Anterior
+              </button>
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="pagina >= totalPaginasHistorial"
+                (click)="cargarHistorial(pagina + 1, tamano)"
+              >
+                Siguiente
+              </button>
+
+            </div>
 
           </div>
 
