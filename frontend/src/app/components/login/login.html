@@ -1,4 +1,3 @@
-
 <div class="auth-layout">
 
   <!-- PANEL IZQUIERDO INSTITUCIONAL -->
@@ -274,11 +273,7 @@
 
               <p>
                 Esta función todavía no está
-                disponible. Cuando integremos
-                la autenticación con la API,
-                podrás solicitar la recuperación
-                de tu cuenta mediante tu correo
-                electrónico.
+                disponible.Comunícate con el administrador de la Escuela.
               </p>
 
             </div>
@@ -307,18 +302,13 @@
 
         }
 
-        <!-- AVISO DE DEMOSTRACIÓN -->
-        <p class="demo-login-note">
-          Inicio de sesión en modo demostración.
-          No se verifican credenciales todavía.
-        </p>
-
         <!-- BOTÓN SIN ACCESO AUTOMÁTICO -->
         <button
           type="submit"
           class="btn-primary"
+          [disabled]="cargando"
         >
-          Iniciar sesión
+        {{ cargando ? 'Ingresando...' : 'Iniciar sesión' }}
         </button>
 
         <!-- ENLACE DE REGISTRO -->

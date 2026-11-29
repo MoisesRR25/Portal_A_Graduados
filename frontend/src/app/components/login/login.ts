@@ -1,7 +1,7 @@
-
-import { Component } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -10,6 +10,12 @@ import { RouterLink } from '@angular/router';
   styleUrl: './login.css'
 })
 export class Login {
+
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+
+  cargando = false;
 
   // Datos del formulario
   correo = '';
@@ -57,14 +63,20 @@ export class Login {
 
     this.correo = correoNormalizado;
 
-    // DEMOSTRACIÓN:
-    // Aquí NO se comprueban credenciales.
-    // NO se crea una sesión.
-    // NO se navega al Dashboard.
-    // NO se llama a la API ni a PostgreSQL.
-    this.mensajeAcceso =
-      'El formulario está completo, pero el inicio ' +
-      'de sesión todavía no está conectado a la API. ' +
-      'Ninguna cuenta ha sido autenticada.';
+    this.cargando = true;
+    this.auth.login(correoNormalizado, this.contrasena).subscribe({
+      next: r => {
+        this.cargando = false;
+        const rol = r.usuario.rol;
+        if (rol === 'Graduado') this.router.navigate(['/dashboard']);
+        else if (rol === 'Empresa') this.router.navigate(['/mis-ofertas-empresa']);
+        else this.router.navigate(['/panel-general']);
+      },
+      error: e => {
+        this.cargando = false;
+        this.mensajeAcceso = e.error?.mensaje || 'No se pudo iniciar sesión.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }
