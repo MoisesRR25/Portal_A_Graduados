@@ -1,24 +1,48 @@
+import {
+  Component,
+  HostListener,
+  OnInit,
+  OnDestroy,
+  ChangeDetectorRef,
+  inject
+} from '@angular/core';
 
-import { Component, HostListener } from '@angular/core';
+import {
+  HttpClient,
+  HttpParams
+} from '@angular/common/http';
+
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { API_URL } from '../../services/api.config';
 
 type Modalidad = 'Presencial' | 'Híbrido' | 'Remoto';
-type OrdenOfertas = 'recientes' | 'compatibilidad';
 
-interface OfertaPublica {
+interface OfertaPublicaApi {
   id: number;
   empresa: string;
-  iniciales: string;
-  color: string;
   puesto: string;
   area: string;
   ubicacion: string;
-  modalidad: Modalidad;
+  modalidad: string;
   habilidades: string[];
-  compatibilidad: number;
-  diasPublicacion: number;
+  fechaPublicacion: string;
+}
+
+interface OfertaPublica extends OfertaPublicaApi {
+  iniciales: string;
+  color: string;
   tiempoPublicado: string;
+}
+
+interface RespuestaOfertas {
+  total: number;
+  totalGeneral: number;
+  pagina: number;
+  tamano: number;
+  areas: string[];
+  ofertas: OfertaPublicaApi[];
 }
 
 @Component({
@@ -27,56 +51,29 @@ interface OfertaPublica {
   templateUrl: './bolsa-trabajo.html',
   styleUrl: './bolsa-trabajo.css'
 })
-export class BolsaTrabajo {
+export class BolsaTrabajo implements OnInit, OnDestroy {
 
-  // ========================================
-  // DATOS DE DEMOSTRACIÓN
-  // ========================================
+  private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  readonly ofertas: OfertaPublica[] = [
-    {
-      id: 1,
-      empresa: 'Applaudo Studios',
-      iniciales: 'AS',
-      color: 'as',
-      puesto: 'Desarrollador Frontend Jr.',
-      area: 'Desarrollo de software',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      habilidades: [
-        'React',
-        'TypeScript',
-        'Sin experiencia'
-      ],
-      compatibilidad: 87,
-      diasPublicacion: 2,
-      tiempoPublicado: 'Hace 2 días'
-    },
-    {
-      id: 2,
-      empresa: 'Banco Agrícola',
-      iniciales: 'BA',
-      color: 'ba',
-      puesto: 'Analista de Datos',
-      area: 'Datos y analítica',
-      ubicacion: 'Antiguo Cuscatlán',
-      modalidad: 'Presencial',
-      habilidades: [
-        'SQL',
-        'Power BI',
-        'Python'
-      ],
-      compatibilidad: 87,
-      diasPublicacion: 4,
-      tiempoPublicado: 'Hace 4 días'
-    }
-  ];
+  private consulta?: Subscription;
 
-  readonly areas = [
-    'Desarrollo de software',
-    'Datos y analítica',
-    'Soporte técnico'
-  ];
+  ofertas: OfertaPublica[] = [];
+  areas: string[] = [];
+
+  cargando = true;
+  errorGeneral = '';
+
+  pagina = 1;
+  tamano = 20;
+  totalOfertas = 0;
+  totalEncontradas = 0;
+
+  textoBusqueda = '';
+  busquedaAplicada = '';
+  areaSeleccionada = '';
+
+  modalidadesSeleccionadas: Modalidad[] = [];
 
   readonly modalidades: Modalidad[] = [
     'Presencial',
@@ -84,105 +81,25 @@ export class BolsaTrabajo {
     'Remoto'
   ];
 
-  // ========================================
-  // BÚSQUEDA Y FILTROS
-  // ========================================
-
-  textoBusqueda = '';
-  busquedaAplicada = '';
-
-  areaSeleccionada = '';
-  modalidadesSeleccionadas: Modalidad[] = [];
-
-  ordenSeleccionado: OrdenOfertas = 'recientes';
-
-  // ========================================
-  // VENTANA DE DETALLE
-  // ========================================
-
   ofertaSeleccionada: OfertaPublica | null = null;
 
-  // ========================================
-  // NORMALIZAR TEXTO PARA BÚSQUEDA
-  // ========================================
-
-  private normalizar(texto: string): string {
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
+  ngOnInit(): void {
+    this.cargarOfertas();
   }
 
-  // ========================================
-  // OBTENER OFERTAS FILTRADAS
-  // ========================================
+  ngOnDestroy(): void {
+    this.consulta?.unsubscribe();
+  }
+
+  get totalPaginas(): number {
+    return Math.max(
+      1,
+      Math.ceil(this.totalEncontradas / this.tamano)
+    );
+  }
 
   get ofertasFiltradas(): OfertaPublica[] {
-
-    const busqueda = this.normalizar(
-      this.busquedaAplicada
-    );
-
-    const resultados = this.ofertas.filter(oferta => {
-
-      const contenido = this.normalizar([
-        oferta.puesto,
-        oferta.empresa,
-        oferta.area,
-        oferta.ubicacion,
-        oferta.modalidad,
-        ...oferta.habilidades
-      ].join(' '));
-
-      const coincideBusqueda =
-        !busqueda || contenido.includes(busqueda);
-
-      const coincideArea =
-        !this.areaSeleccionada ||
-        oferta.area === this.areaSeleccionada;
-
-      const coincideModalidad =
-        this.modalidadesSeleccionadas.length === 0 ||
-        this.modalidadesSeleccionadas.includes(
-          oferta.modalidad
-        );
-
-      return (
-        coincideBusqueda &&
-        coincideArea &&
-        coincideModalidad
-      );
-
-    });
-
-    // Ordenar sin modificar la lista original.
-    return resultados.sort((a, b) => {
-
-      if (this.ordenSeleccionado === 'compatibilidad') {
-
-        return (
-          b.compatibilidad - a.compatibilidad ||
-          a.diasPublicacion - b.diasPublicacion
-        );
-
-      }
-
-      return a.diasPublicacion - b.diasPublicacion;
-
-    });
-  }
-
-  // ========================================
-  // CONTADORES
-  // ========================================
-
-  get totalOfertas(): number {
-    return this.ofertas.length;
-  }
-
-  get totalEncontradas(): number {
-    return this.ofertasFiltradas.length;
+    return this.ofertas;
   }
 
   get hayFiltrosActivos(): boolean {
@@ -193,55 +110,151 @@ export class BolsaTrabajo {
     );
   }
 
-  // ========================================
-  // BUSCAR OFERTAS
-  // ========================================
+  cargarOfertas(pagina = 1): void {
+
+    this.consulta?.unsubscribe();
+
+    this.pagina = pagina;
+    this.cargando = true;
+    this.errorGeneral = '';
+    this.ofertas = [];
+
+    let params = new HttpParams()
+      .set('pagina', String(this.pagina))
+      .set('tamano', String(this.tamano));
+
+    if (this.busquedaAplicada) {
+      params = params.set(
+        'busqueda',
+        this.busquedaAplicada
+      );
+    }
+
+    if (this.areaSeleccionada) {
+      params = params.set(
+        'area',
+        this.areaSeleccionada
+      );
+    }
+
+    if (this.modalidadesSeleccionadas.length) {
+      params = params.set(
+        'modalidades',
+        this.modalidadesSeleccionadas
+          .map(m => m === 'Híbrido' ? 'Hibrido' : m)
+          .join(',')
+      );
+    }
+
+    this.consulta = this.http
+      .get<RespuestaOfertas>(
+        `${API_URL}/ofertas/publicas`,
+        { params }
+      )
+      .subscribe({
+
+        next: respuesta => {
+
+          this.areas = respuesta.areas;
+          this.totalOfertas = respuesta.totalGeneral;
+          this.totalEncontradas = respuesta.total;
+
+          this.ofertas = respuesta.ofertas.map(o => ({
+            ...o,
+
+            modalidad: o.modalidad === 'Hibrido'
+              ? 'Híbrido'
+              : o.modalidad,
+
+            iniciales: o.empresa
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map(p => p.charAt(0))
+              .join('')
+              .toUpperCase() || 'EM',
+
+            color: o.id % 2 === 0 ? 'as' : 'ba',
+
+            tiempoPublicado: this.formatearFecha(
+              o.fechaPublicacion
+            )
+          }));
+
+          this.cargando = false;
+          this.cdr.markForCheck();
+        },
+
+        error: e => {
+          this.cargando = false;
+          this.totalOfertas = 0;
+          this.totalEncontradas = 0;
+
+          this.errorGeneral =
+            e.error?.mensaje ||
+            'No se pudieron cargar las oportunidades.';
+
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  private formatearFecha(fecha: string): string {
+
+    const normalizada = /(?:Z|[+-]\d{2}:\d{2})$/i.test(fecha)
+      ? fecha
+      : `${fecha}Z`;
+
+    const valor = new Date(normalizada);
+
+    if (Number.isNaN(valor.getTime())) {
+      return 'Publicación reciente';
+    }
+
+    const dias = Math.max(
+      0,
+      Math.floor(
+        (Date.now() - valor.getTime()) / 86400000
+      )
+    );
+
+    if (dias === 0) return 'Publicado hoy';
+    if (dias === 1) return 'Hace 1 día';
+
+    return `Hace ${dias} días`;
+  }
 
   buscarOfertas(): void {
     this.busquedaAplicada = this.textoBusqueda.trim();
+    this.cargarOfertas(1);
   }
-
-  // ========================================
-  // FILTRAR POR MODALIDAD
-  // ========================================
 
   alternarModalidad(modalidad: Modalidad): void {
 
-    if (this.modalidadesSeleccionadas.includes(modalidad)) {
+    this.modalidadesSeleccionadas =
+      this.modalidadesSeleccionadas.includes(modalidad)
+        ? this.modalidadesSeleccionadas.filter(
+            m => m !== modalidad
+          )
+        : [...this.modalidadesSeleccionadas, modalidad];
 
-      this.modalidadesSeleccionadas =
-        this.modalidadesSeleccionadas.filter(
-          seleccionada => seleccionada !== modalidad
-        );
-
-    } else {
-
-      this.modalidadesSeleccionadas = [
-        ...this.modalidadesSeleccionadas,
-        modalidad
-      ];
-
-    }
+    this.cargarOfertas(1);
   }
 
-  // ========================================
-  // LIMPIAR FILTROS
-  // ========================================
-
   limpiarFiltros(): void {
-
     this.textoBusqueda = '';
     this.busquedaAplicada = '';
-
     this.areaSeleccionada = '';
     this.modalidadesSeleccionadas = [];
 
-    this.ordenSeleccionado = 'recientes';
+    this.cargarOfertas(1);
   }
 
-  // ========================================
-  // VER DETALLE DE OFERTA
-  // ========================================
+  irAPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginas) return;
+
+    this.cargarOfertas(pagina);
+  }
 
   verOferta(oferta: OfertaPublica): void {
     this.ofertaSeleccionada = oferta;
@@ -250,10 +263,6 @@ export class BolsaTrabajo {
   cerrarOferta(): void {
     this.ofertaSeleccionada = null;
   }
-
-  // ========================================
-  // CERRAR VENTANA CON ESCAPE
-  // ========================================
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {

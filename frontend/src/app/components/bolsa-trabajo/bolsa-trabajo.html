@@ -28,11 +28,11 @@
     <span aria-hidden="true">ℹ️</span>
 
     <p>
-      <strong>Ofertas de ejemplo.</strong>
-      Esta sección muestra dos oportunidades
-      demostrativas. Las vacantes reales
-      estarán disponibles cuando se conecte
-      la API del portal.
+      <strong>Ofertas laborales vigentes.</strong>
+      Consulta las oportunidades publicadas
+      por empresas autorizadas. Inicia sesión
+      para acceder a los requisitos completos
+      y realizar una postulación.
     </p>
 
   </div>
@@ -89,7 +89,8 @@
         <select
           id="filtro-area"
           class="filter-select"
-          [(ngModel)]="areaSeleccionada"
+          [ngModel]="areaSeleccionada"
+          (ngModelChange)="areaSeleccionada = $event; cargarOfertas(1)"
         >
 
           <option value="">
@@ -150,26 +151,30 @@
         <span>
           <strong>{{ totalEncontradas }}</strong>
           de {{ totalOfertas }}
-          oportunidades de ejemplo
+          oportunidades disponibles
         </span>
 
-        <select
-          class="sort-select"
-          aria-label="Ordenar oportunidades"
-          [(ngModel)]="ordenSeleccionado"
-        >
-
-          <option value="recientes">
-            Más recientes
-          </option>
-
-          <option value="compatibilidad">
-            Más compatibles
-          </option>
-
-        </select>
+        <span>Más recientes</span>
 
       </div>
+
+      @if (cargando) {
+        <p class="compatibility-note">
+          Cargando oportunidades...
+        </p>
+      } @else if (errorGeneral) {
+        <div class="empty-jobs">
+          <p role="alert">{{ errorGeneral }}</p>
+
+          <button
+            type="button"
+            class="btn-buscar"
+            (click)="cargarOfertas(1)"
+          >
+            Reintentar
+          </button>
+        </div>
+      } @else {
 
       <!-- LISTADO DINÁMICO -->
       @for (oferta of ofertasFiltradas; track oferta.id) {
@@ -199,9 +204,7 @@
 
             </div>
 
-            <span class="compatibility-tag">
-              {{ oferta.compatibilidad }}% compatible*
-            </span>
+
 
           </div>
 
@@ -265,7 +268,7 @@
           </h3>
 
           <p>
-            Ninguna oferta de ejemplo coincide
+            Ninguna oferta vigente coincide
             con los filtros seleccionados.
           </p>
 
@@ -281,10 +284,40 @@
 
       }
 
+      }
+
+      @if (!cargando && !errorGeneral && totalEncontradas > 0) {
+
+        <div class="jobs-meta-info">
+
+          <button
+            type="button"
+            class="btn-buscar"
+            [disabled]="pagina <= 1"
+            (click)="irAPagina(pagina - 1)"
+          >
+            ‹ Anterior
+          </button>
+
+          <span>
+            Página {{ pagina }} de {{ totalPaginas }}
+          </span>
+
+          <button
+            type="button"
+            class="btn-buscar"
+            [disabled]="pagina >= totalPaginas"
+            (click)="irAPagina(pagina + 1)"
+          >
+            Siguiente ›
+          </button>
+
+        </div>
+      }
+
       <p class="compatibility-note">
-        *Los porcentajes de compatibilidad son
-        ilustrativos. No corresponden a una
-        evaluación real de tu perfil.
+        Inicia sesión para conocer las oportunidades
+        compatibles con tu perfil profesional.
       </p>
 
     </section>
@@ -406,11 +439,10 @@
         <!-- ACLARACIÓN -->
         <div class="offer-information">
 
-          Esta es una oferta de demostración.
-          La descripción completa, los requisitos
-          oficiales y las postulaciones reales
-          estarán disponibles cuando se conecte
-          el portal con su API.
+          Esta oportunidad se encuentra publicada.
+          Inicia sesión como graduado para consultar
+          la descripción completa, los requisitos
+          y enviar tu postulación.
 
         </div>
 
