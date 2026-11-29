@@ -80,6 +80,7 @@ namespace PortalGraduados.Api.DTOs
     // Publicar: los mismos datos mas la empresa que publica
     public class OfertaCrearDto : OfertaActualizarDto
     {
+        public List<int>? IdHabilidades { get; set; }
         [Range(1, int.MaxValue, ErrorMessage = "Debe indicar el id de la empresa.")]
         public int IdEmpresa { get; set; }
     }

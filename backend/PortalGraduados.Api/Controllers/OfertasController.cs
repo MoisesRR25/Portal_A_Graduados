@@ -156,6 +156,7 @@ namespace PortalGraduados.Api.Controllers
             [FromQuery] string? clasificacion,
             [FromQuery] string? busqueda,
             [FromQuery] bool vigentes = false,
+            [FromQuery] bool afines = false,
             [FromQuery] int pagina = 1,
             [FromQuery] int tamano = 20)
         {
@@ -168,6 +169,42 @@ namespace PortalGraduados.Api.Controllers
             }
 
             var consulta = await ObtenerOfertasPermitidas();
+
+            if (afines)
+            {
+                if (!User.IsInRole(Graduado))
+                    return Forbid();
+
+                if (!int.TryParse(
+                    User.FindFirst("sub")?.Value,
+                    out int idUsuario))
+                {
+                    return Unauthorized();
+                }
+
+                var idGraduado = await _context.Graduados
+                    .Where(g =>
+                        g.IdUsuario == idUsuario &&
+                        g.Verificado &&
+                        g.Consentimiento &&
+                        g.Usuario.EstadoCuenta)
+                    .Select(g => (int?)g.IdGraduado)
+                    .FirstOrDefaultAsync();
+
+                if (!idGraduado.HasValue)
+                    return Forbid();
+
+                var idsAfines = _context.Database
+                    .SqlQuery<int>($"""
+                        SELECT id_oferta AS "Value"
+                        FROM public.fn_ofertas_afines(
+                            {idGraduado.Value}
+                        )
+                        """);
+
+                consulta = consulta.Where(o =>
+                    idsAfines.Contains(o.IdOferta));
+            }
 
             if (idEmpresa.HasValue)
             {
@@ -318,6 +355,35 @@ namespace PortalGraduados.Api.Controllers
             if (dto.IdEmpresa != idEmpresa.Value)
                 return Forbid();
 
+            if (dto.IdHabilidades is null ||
+                dto.IdHabilidades.Count < 1 ||
+                dto.IdHabilidades.Count > 15 ||
+                dto.IdHabilidades.Any(h => h <= 0) ||
+                dto.IdHabilidades.Distinct().Count() !=
+                    dto.IdHabilidades.Count)
+            {
+                return BadRequest(new
+                {
+                    mensaje =
+                        "Selecciona entre 1 y 15 habilidades validas, sin duplicados."
+                });
+            }
+
+            var idsHabilidades = dto.IdHabilidades.ToArray();
+
+            var existentes = await _context.Habilidades
+                .CountAsync(h =>
+                    idsHabilidades.Contains(h.IdHabilidad));
+
+            if (existentes != idsHabilidades.Length)
+            {
+                return BadRequest(new
+                {
+                    mensaje =
+                        "Una o mas habilidades no existen en el catalogo."
+                });
+            }
+
             var ahora = Ahora();
 
             var cierre = Normalizar(dto.FechaCierre!.Value);
@@ -356,9 +422,29 @@ namespace PortalGraduados.Api.Controllers
 
             Aplicar(oferta, dto, cierre);
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
             _context.Ofertas.Add(oferta);
 
+            foreach (var idHabilidad in idsHabilidades)
+            {
+                _context.OfertaHabilidades.Add(
+                    new OfertaHabilidad
+                    {
+                        Oferta = oferta,
+                        IdHabilidad = idHabilidad
+                    });
+            }
+
+            // EF Core guarda la oferta y sus habilidades
+            // en una misma transaccion.
+
             await _context.SaveChangesAsync();
+
+            await NotificarGraduadosAfinesAsync(oferta);
+
+            await transaccion.CommitAsync();
 
             var respuesta = await _context.Ofertas
                 .AsNoTracking()
@@ -445,6 +531,17 @@ namespace PortalGraduados.Api.Controllers
             int id,
             [FromBody] RevisionOfertaDto dto)
         {
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            // Bloquear la oferta durante la revision.
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_oferta AS "Value"
+                FROM public.oferta
+                WHERE id_oferta = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var oferta = await _context.Ofertas
                 .Include(o => o.Empresa)
                 .ThenInclude(e => e.Usuario)
@@ -514,6 +611,10 @@ namespace PortalGraduados.Api.Controllers
 
             // Oferta y notificación se guardan juntas.
             await _context.SaveChangesAsync();
+
+            await NotificarGraduadosAfinesAsync(oferta);
+
+            await transaccion.CommitAsync();
 
             var respuesta = await _context.Ofertas
                 .AsNoTracking()
@@ -780,6 +881,68 @@ namespace PortalGraduados.Api.Controllers
                 dto.ClasificacionOportunidad.Trim();
 
             oferta.FechaCierre = cierre;
+        }
+
+        private async Task NotificarGraduadosAfinesAsync(
+            Oferta oferta)
+        {
+            if (oferta.Estado != Publicada)
+                return;
+
+            var prefijo = $"[Oferta #{oferta.IdOferta}] ";
+
+            var mensaje = prefijo +
+                $"Nueva vacante compatible con tu perfil: " +
+                $"{oferta.Cargo}. Consulta la bolsa de trabajo.";
+
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public.notificacion (
+                    id_usuario,
+                    tipo,
+                    mensaje,
+                    fecha,
+                    leida
+                )
+                SELECT DISTINCT
+                    g.id_usuario,
+                    'Oferta afin',
+                    {mensaje},
+                    clock_timestamp() AT TIME ZONE 'UTC',
+                    false
+
+                FROM public.graduado g
+
+                JOIN public.usuario u
+                    ON u.id_usuario = g.id_usuario
+
+                JOIN public.vw_ofertas_vigentes o
+                    ON LOWER(TRIM(o.area)) =
+                       LOWER(TRIM(g.area_trabajo))
+
+                WHERE o.id_oferta = {oferta.IdOferta}
+                    AND g.verificado
+                    AND g.consentimiento
+                    AND u.estado_cuenta
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM public.graduado_habilidad gh
+
+                        JOIN public.oferta_habilidad oh
+                            ON oh.id_habilidad = gh.id_habilidad
+
+                        WHERE gh.id_graduado = g.id_graduado
+                            AND oh.id_oferta = o.id_oferta
+                    )
+
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM public.notificacion n
+                        WHERE n.id_usuario = g.id_usuario
+                            AND n.tipo = 'Oferta afin'
+                            AND starts_with(n.mensaje, {prefijo})
+                    )
+                """);
         }
 
         private static DateTime Ahora() =>

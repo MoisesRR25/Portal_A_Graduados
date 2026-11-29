@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { Habilidad, ModalidadApi, Oferta, OfertaEdicion } from '../../models/oferta.model';
 import { AuthService } from '../../services/auth.service';
 import { OfertasService } from '../../services/ofertas.service';
@@ -281,7 +281,10 @@ export class PublicarOferta implements OnInit {
     return modalidades[this.modalidadOferta] ?? this.modalidadOferta;
   }
 
-  private construirPayloadOferta(): OfertaEdicion & { idEmpresa: number } {
+  private construirPayloadOferta(): OfertaEdicion & {
+    idEmpresa: number;
+    idHabilidades: number[];
+  } {
     const rangoSalarial =
       this.salarioMinimo !== null && this.salarioMaximo !== null
         ? `$${this.salarioMinimo.toFixed(2)} - $${this.salarioMaximo.toFixed(2)}`
@@ -301,6 +304,9 @@ export class PublicarOferta implements OnInit {
 
     return {
       idEmpresa: this.idEmpresa,
+      idHabilidades: this.habilidadesSeleccionadas.map(
+        h => h.idHabilidad
+      ),
       cargo: this.tituloOferta.trim(),
       area: this.nombreArea,
       ubicacion: this.ubicacionOferta.trim(),
@@ -356,6 +362,12 @@ export class PublicarOferta implements OnInit {
       return;
     }
 
+    if (this.habilidadesSeleccionadas.length === 0) {
+      this.errorGeneral =
+        'Debes agregar al menos una habilidad requerida.';
+      return;
+    }
+
     this.vistaPreviaAbierta = true;
     this.cerrarNotificaciones();
   }
@@ -365,7 +377,14 @@ export class PublicarOferta implements OnInit {
   }
 
   confirmarPublicacion(): void {
-    if (this.publicando) return;
+    if (this.publicando || !this.vistaPreviaAbierta) return;
+
+    if (this.habilidadesSeleccionadas.length === 0) {
+      this.vistaPreviaAbierta = false;
+      this.errorGeneral =
+        'Debes agregar al menos una habilidad requerida.';
+      return;
+    }
 
     this.publicando = true;
     this.errorGeneral = '';
@@ -374,29 +393,14 @@ export class PublicarOferta implements OnInit {
 
     this.ofertasService.crear(payload).subscribe({
       next: (ofertaCreada) => {
-        const idOferta = ofertaCreada.idOferta;
-
-        if (!idOferta || this.habilidadesSeleccionadas.length === 0) {
-          this.finalizarPublicacion(ofertaCreada);
-          return;
-        }
-
-        const peticionesHabilidades = this.habilidadesSeleccionadas.map(hab =>
-          this.ofertasService
-            .asociarHabilidad(idOferta, hab.idHabilidad)
-            .pipe(catchError(() => of(null)))
-        );
-
-        forkJoin(peticionesHabilidades).subscribe({
-          next: () => this.finalizarPublicacion(ofertaCreada),
-          error: () => this.finalizarPublicacion(ofertaCreada)
-        });
+        this.finalizarPublicacion(ofertaCreada);
       },
       error: (e) => {
         this.publicando = false;
         this.vistaPreviaAbierta = false;
         this.errorGeneral =
-          e.error?.mensaje || 'No se pudo publicar la oferta en el servidor.';
+          e.error?.mensaje ||
+          'No se pudo registrar la oferta. Revisa los datos.';
         this.cdr.markForCheck();
       }
     });

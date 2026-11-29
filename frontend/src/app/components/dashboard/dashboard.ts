@@ -89,6 +89,13 @@ export class Dashboard implements OnInit {
       ofertasResp: this.ofertasService
         .listar({ pagina: 1, tamano: 20 })
         .pipe(catchError(() => of(null))),
+
+      ofertasAfinesResp: this.ofertasService
+        .listar({
+          pagina: 1,
+          tamano: 100,
+          afines: true
+        }),
       notificacionesResp: this.notificacionesService
         .listar()
         .pipe(catchError(() => of(null))),
@@ -104,6 +111,7 @@ export class Dashboard implements OnInit {
             proyectos,
             postulacionesResp,
             ofertasResp,
+            ofertasAfinesResp,
             notificacionesResp,
             noLeidasResp
           }) => {
@@ -132,9 +140,8 @@ export class Dashboard implements OnInit {
                 ? noLeidasApi
                 : this.notificaciones.filter(n => !n.leida).length;
 
-            const activas = listaOfertas.filter(
-              o => o.estado === 'Publicada' || o.estado === 'Aprobada'
-            );
+            const activas: Oferta[] =
+              ofertasAfinesResp.body ?? [];
 
             if (activas.length === 0) {
               return of([] as OfertaRecomendada[]);
@@ -145,7 +152,7 @@ export class Dashboard implements OnInit {
             );
 
             return forkJoin(
-              activas.slice(0, 8).map((oferta: Oferta, indice: number) =>
+              activas.map((oferta: Oferta, indice: number) =>
                 this.ofertasService.habilidades(oferta.idOferta).pipe(
                   catchError(() => of([] as Habilidad[])),
                   map(habs =>

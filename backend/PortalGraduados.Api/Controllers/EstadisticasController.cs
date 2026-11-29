@@ -11,6 +11,26 @@ namespace PortalGraduados.Api.Controllers
     [Route("api/[controller]")]
     public class EstadisticasController : ControllerBase
     {
+        public sealed class EstadisticaAreaSql
+        {
+            public string Area { get; set; } = string.Empty;
+            public long Total { get; set; }
+        }
+
+        public sealed class EmpleabilidadSql
+        {
+            public long Empleados { get; set; }
+            public long Desempleados { get; set; }
+        }
+
+        public sealed class EstadisticaOfertaSql
+        {
+            public int IdOferta { get; set; }
+            public string Cargo { get; set; } = string.Empty;
+            public string Empresa { get; set; } = string.Empty;
+            public string Estado { get; set; } = string.Empty;
+            public long TotalPostulaciones { get; set; }
+        }
         private readonly PortalGraduadosDbContext _context;
 
         public EstadisticasController(
@@ -59,11 +79,10 @@ namespace PortalGraduados.Api.Controllers
                 await _context.Ofertas.CountAsync();
 
             var ofertasActivas =
-                await _context.Ofertas.CountAsync(o =>
-                    o.Estado == "Publicada" &&
-                    o.FechaCierre > ahora &&
-                    o.Empresa.EstadoAprobacion &&
-                    o.Empresa.Usuario.EstadoCuenta);
+                await _context.Database.SqlQueryRaw<long>("""
+                    SELECT COUNT(*) AS "Value"
+                    FROM public.vw_ofertas_vigentes
+                    """).SingleAsync();
 
             var ofertasPendientes =
                 await _context.Ofertas.CountAsync(o =>
@@ -91,13 +110,20 @@ namespace PortalGraduados.Api.Controllers
             // ESTADÍSTICAS DE EMPLEABILIDAD
             // ==========================================
 
-            var empleados =
-                await _context.Graduados.CountAsync(g =>
-                    g.EstadoLaboral.ToLower() == "empleado");
+            var empleabilidad = await _context.Database
+                .SqlQueryRaw<EmpleabilidadSql>("""
+                    SELECT
+                        COALESCE(SUM(empleados), 0)::bigint
+                            AS "Empleados",
+                        COALESCE(SUM(desempleados), 0)::bigint
+                            AS "Desempleados"
+                    FROM public.vw_empleabilidad_area
+                    """)
+                .SingleAsync();
 
-            var desempleados =
-                await _context.Graduados.CountAsync(g =>
-                    g.EstadoLaboral.ToLower() == "desempleado");
+            var empleados = empleabilidad.Empleados;
+
+            var desempleados = empleabilidad.Desempleados;
 
             var totalConEstadoConocido =
                 empleados + desempleados;
@@ -190,15 +216,19 @@ namespace PortalGraduados.Api.Controllers
         [HttpGet("areas")]
         public async Task<IActionResult> PorArea()
         {
-            var resultado = await _context.Graduados
-                .AsNoTracking()
-                .GroupBy(g => g.AreaTrabajo)
-                .Select(grupo => new
+            var resultado = await _context.Database
+                .SqlQueryRaw<EstadisticaAreaSql>("""
+                    SELECT
+                        area AS "Area",
+                        total_graduados AS "Total"
+                    FROM public.vw_graduados_por_area
+                    """)
+                .OrderByDescending(g => g.Total)
+                .Select(g => new
                 {
-                    area = grupo.Key,
-                    total = grupo.Count()
+                    area = g.Area,
+                    total = g.Total
                 })
-                .OrderByDescending(g => g.total)
                 .ToListAsync();
 
             return Ok(resultado);
@@ -265,24 +295,21 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
-            var resultado = await _context.Ofertas
-                .AsNoTracking()
-                .Select(o => new
-                {
-                    o.IdOferta,
-                    o.Cargo,
-
-                    empresa =
-                        o.Empresa.NombreComercial,
-
-                    o.Estado,
-
-                    totalPostulaciones =
-                        _context.Postulaciones.Count(p =>
-                            p.IdOferta == o.IdOferta)
-                })
-                .OrderByDescending(o =>
-                    o.totalPostulaciones)
+            var resultado = await _context.Database
+                .SqlQueryRaw<EstadisticaOfertaSql>("""
+                    SELECT
+                        o.id_oferta AS "IdOferta",
+                        o.cargo AS "Cargo",
+                        e.nombre_comercial AS "Empresa",
+                        o.estado AS "Estado",
+                        public.fn_total_postulaciones(
+                            o.id_oferta
+                        ) AS "TotalPostulaciones"
+                    FROM public.oferta o
+                    JOIN public.empresa e
+                        ON e.id_empresa = o.id_empresa
+                    """)
+                .OrderByDescending(o => o.TotalPostulaciones)
                 .ThenBy(o => o.IdOferta)
                 .Skip((pagina - 1) * tamano)
                 .Take(tamano)

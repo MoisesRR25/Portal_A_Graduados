@@ -232,6 +232,9 @@ builder.Services.AddRateLimiter(options =>
     );
 });
 
+builder.Services.AddHostedService<
+    PortalGraduados.Api.Services.CierreOfertasService>();
+
 var app = builder.Build();
 
 // ==========================================
