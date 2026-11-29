@@ -16,6 +16,7 @@ import { BuscarPerfiles } from './components/buscar-perfiles/buscar-perfiles';
 import { PanelGeneral } from './components/panel-general/panel-general';
 import { Aprobaciones } from './components/aprobaciones/aprobaciones';
 import { CargaMasiva } from './components/carga-masiva/carga-masiva';
+import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', component: Inicio },
@@ -24,16 +25,34 @@ export const routes: Routes = [
   { path: 'login-empresa', component: LoginEmpresa },
   { path: 'registro-graduado', component: RegistroGraduado },
   { path: 'registro-empresa', component: RegistroEmpresa },
-  { path: 'dashboard', component: Dashboard },
-  { path: 'perfil-graduado', component: PerfilGraduado },
-  { path: 'bolsa-interna', component: BolsaInterna },
-  { path: 'mis-postulaciones', component: MisPostulaciones },
-  { path: 'mis-ofertas-empresa', component: MisOfertasEmpresa },
-  { path: 'publicar-oferta', component: PublicarOferta },
-  { path: 'candidatos', component: Candidatos },
-  { path: 'buscar-perfiles', component: BuscarPerfiles },
-  { path: 'panel-general', component: PanelGeneral },
-  { path: 'aprobaciones', component: Aprobaciones },
-  { path: 'carga-masiva', component: CargaMasiva },
+
+  // Graduado
+  { path: 'dashboard', component: Dashboard,
+    canActivate: [authGuard], data: { roles: ['Graduado'] } },
+  { path: 'perfil-graduado', component: PerfilGraduado,
+    canActivate: [authGuard], data: { roles: ['Graduado'] } },
+  { path: 'bolsa-interna', component: BolsaInterna,
+    canActivate: [authGuard], data: { roles: ['Graduado'] } },
+  { path: 'mis-postulaciones', component: MisPostulaciones,
+    canActivate: [authGuard], data: { roles: ['Graduado'] } },
+
+  // Empresa
+  { path: 'mis-ofertas-empresa', component: MisOfertasEmpresa,
+    canActivate: [authGuard], data: { roles: ['Empresa'] } },
+  { path: 'publicar-oferta', component: PublicarOferta,
+    canActivate: [authGuard], data: { roles: ['Empresa'] } },
+  { path: 'candidatos', component: Candidatos,
+    canActivate: [authGuard], data: { roles: ['Empresa'] } },
+  { path: 'buscar-perfiles', component: BuscarPerfiles,
+    canActivate: [authGuard], data: { roles: ['Empresa'] } },
+
+  // Administrador
+  { path: 'panel-general', component: PanelGeneral,
+    canActivate: [authGuard], data: { roles: ['Administrador de la Escuela'] } },
+  { path: 'aprobaciones', component: Aprobaciones,
+    canActivate: [authGuard], data: { roles: ['Administrador de la Escuela'] } },
+  { path: 'carga-masiva', component: CargaMasiva,
+    canActivate: [authGuard], data: { roles: ['Administrador de la Escuela'] } },
+
   { path: '**', redirectTo: '' }
 ];
