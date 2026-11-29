@@ -1,4 +1,3 @@
-
 <div class="dashboard-layout">
 
   <!-- MENÚ LATERAL DEL GRADUADO -->
@@ -14,7 +13,7 @@
       <span class="ues-badge">
         <img
           src="/ues.png"
-          alt="Universidad Nacional"
+          alt="Universidad de El Salvador"
           width="50"
           height="50"
         >
@@ -84,7 +83,6 @@
 
       <nav class="sidebar-nav">
 
-        <!-- AHORA ABRE UNA VISTA REAL DE INTERFAZ -->
         <button
           type="button"
           class="nav-item nav-button"
@@ -94,14 +92,13 @@
           🔒 Acceso y seguridad
         </button>
 
-        <!-- REGRESAR A LA PÁGINA PRINCIPAL -->
-        <a
-          routerLink="/"
-          class="nav-item text-red"
-          (click)="cerrarMenu()"
+        <button
+          type="button"
+          class="nav-item nav-button text-red"
+          (click)="cerrarSesion()"
         >
           🚪 Cerrar sesión
-        </a>
+        </button>
 
       </nav>
 
@@ -155,10 +152,14 @@
             class="notification-icon"
             (click)="alternarNotificaciones()"
             [attr.aria-expanded]="notificacionesAbiertas"
-            aria-label="Notificaciones"
+            [attr.aria-label]="
+              totalNoLeidas > 0
+                ? 'Notificaciones (' + totalNoLeidas + ' sin leer)'
+                : 'Notificaciones'
+            "
             aria-controls="panel-notificaciones"
           >
-            🔔
+            🔔{{ totalNoLeidas > 0 ? ' ' + totalNoLeidas : '' }}
           </button>
 
           <!-- PANEL DE NOTIFICACIONES -->
@@ -173,7 +174,19 @@
 
               <div class="notifications-header">
 
-                <h3>Notificaciones</h3>
+                <h3>
+                  Notificaciones{{ totalNoLeidas > 0 ? ' (' + totalNoLeidas + ')' : '' }}
+                </h3>
+
+                @if (totalNoLeidas > 0) {
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    (click)="marcarTodasLeidas()"
+                  >
+                    Marcar todas leídas
+                  </button>
+                }
 
                 <button
                   type="button"
@@ -186,24 +199,40 @@
 
               </div>
 
-              <div class="notifications-empty">
+              @if (notificaciones.length === 0) {
+                <div class="notifications-empty">
 
-                <span class="notifications-empty-icon">
-                  🔔
-                </span>
+                  <span class="notifications-empty-icon">
+                    🔔
+                  </span>
 
-                <strong>
-                  Sin notificaciones disponibles
-                </strong>
+                  <strong>
+                    Sin notificaciones recientes
+                  </strong>
 
-                <p>
-                  Aquí aparecerán los avisos de nuevas
-                  ofertas y actualizaciones de tus
-                  postulaciones cuando conectemos
-                  el sistema con la API.
-                </p>
+                  <p>
+                    Aquí aparecerán los avisos de nuevas
+                    ofertas y actualizaciones de tus
+                    postulaciones.
+                  </p>
 
-              </div>
+                </div>
+              } @else {
+                @for (noti of notificaciones; track noti.idNotificacion) {
+                  <div
+                    class="security-option"
+                    (click)="seleccionarNotificacion(noti)"
+                  >
+                    <div>
+                      <h3>
+                        {{ noti.leida ? '' : '● ' }}{{ noti.titulo }}
+                      </h3>
+                      <p>{{ noti.mensaje }}</p>
+                      <small>{{ formatearFecha(noti.fechaCreacion) }}</small>
+                    </div>
+                  </div>
+                }
+              }
 
             </div>
 
@@ -213,7 +242,7 @@
 
         <!-- DATOS DEL USUARIO -->
         <div class="user-avatar-name">
-          <strong>Carlos Martínez</strong>
+          <strong>{{ nombreVisible }}</strong>
           <small>Graduado</small>
         </div>
 
@@ -238,21 +267,8 @@
             <h1>Acceso y seguridad</h1>
 
             <p>
-              Consulta las opciones de seguridad
+              Consulta la información y el estado
               de tu cuenta de graduado.
-            </p>
-
-          </div>
-
-          <div class="security-demo-notice">
-
-            <span aria-hidden="true">ℹ️</span>
-
-            <p>
-              <strong>Interfaz en preparación.</strong>
-              Las operaciones que requieren autenticación
-              estarán disponibles cuando se integre
-              la API del sistema.
             </p>
 
           </div>
@@ -265,19 +281,37 @@
               <h2>Información de la cuenta</h2>
 
               <p>
-                Datos mostrados actualmente en
-                la maqueta del portal.
+                Datos asociados a tu sesión activa
+                en el Portal de Graduados.
               </p>
 
             </div>
 
             <div class="security-detail">
 
-              <span>Nombre</span>
+              <span>Nombre completo</span>
 
-              <strong>Carlos Martínez</strong>
+              <strong>{{ nombreCompleto }}</strong>
 
             </div>
+
+            <div class="security-detail">
+
+              <span>Correo institucional / personal</span>
+
+              <strong>{{ graduado?.correo || 'No disponible' }}</strong>
+
+            </div>
+
+            @if (graduado?.carnet) {
+              <div class="security-detail">
+
+                <span>Carnet universitario</span>
+
+                <strong>{{ graduado?.carnet }}</strong>
+
+              </div>
+            }
 
             <div class="security-detail">
 
@@ -291,8 +325,8 @@
 
               <span>Estado de verificación</span>
 
-              <strong class="security-muted">
-                No disponible en la demostración
+              <strong>
+                {{ graduado?.verificado ? '✓ Cuenta verificada' : '⏳ Pendiente de verificación' }}
               </strong>
 
             </div>
@@ -311,11 +345,11 @@
 
             <div class="security-card-heading">
 
-              <h2>Opciones de seguridad</h2>
+              <h2>Seguridad de la sesión</h2>
 
               <p>
-                Funciones que se habilitarán al
-                integrar la autenticación real.
+                Tu sesión está protegida mediante token
+                de autenticación activo en este navegador.
               </p>
 
             </div>
@@ -324,56 +358,22 @@
 
               <div>
 
-                <h3>🔑 Cambiar contraseña</h3>
+                <h3>🛡️ Sesión autenticada</h3>
 
                 <p>
-                  Actualizar tu contraseña y
-                  confirmar el cambio de forma segura.
+                  Al finalizar tu trabajo, cierra sesión para
+                  limpiar las credenciales temporales del navegador.
                 </p>
 
               </div>
 
-              <span class="security-pending">
-                Pendiente
-              </span>
-
-            </div>
-
-            <div class="security-option">
-
-              <div>
-
-                <h3>✉️ Verificación de correo</h3>
-
-                <p>
-                  Comprobar que el correo electrónico
-                  pertenece al titular de la cuenta.
-                </p>
-
-              </div>
-
-              <span class="security-pending">
-                Pendiente
-              </span>
-
-            </div>
-
-            <div class="security-option">
-
-              <div>
-
-                <h3>🛡️ Protección de sesión</h3>
-
-                <p>
-                  Proteger el acceso al portal y
-                  finalizar sesiones autenticadas.
-                </p>
-
-              </div>
-
-              <span class="security-pending">
-                Pendiente
-              </span>
+              <button
+                type="button"
+                class="btn-security-back text-red"
+                (click)="cerrarSesion()"
+              >
+                Cerrar sesión
+              </button>
 
             </div>
 
@@ -400,7 +400,7 @@
             MI PORTAL
           </span>
 
-          <h1>¡Hola, Carlos!</h1>
+          <h1>¡Hola, {{ primerNombre }}!</h1>
 
           <p>
             Aquí tienes un resumen de tu
@@ -408,6 +408,13 @@
           </p>
 
         </div>
+
+        @if (errorGeneral) {
+          <div class="security-demo-notice" role="alert">
+            <span aria-hidden="true">⚠️</span>
+            <p>{{ errorGeneral }}</p>
+          </div>
+        }
 
         <!-- TARJETAS SUPERIORES -->
         <div class="dashboard-stats-grid">
@@ -420,7 +427,7 @@
               <h3>Completa tu perfil</h3>
 
               <span class="comp-percent">
-                72%
+                {{ porcentajePerfil }}%
               </span>
 
             </div>
@@ -433,27 +440,31 @@
 
               <div
                 class="progress-bar-fill"
-                style="width: 72%;"
+                [style.width.%]="porcentajePerfil"
               ></div>
 
             </div>
 
             <ul class="checklist">
 
-              <li class="checked">
-                ✓ Datos personales
+              <li [class.checked]="tieneDatosPersonales"
+                  [class.pending]="!tieneDatosPersonales">
+                {{ tieneDatosPersonales ? '✓ Datos personales' : '1 Completar datos personales' }}
               </li>
 
-              <li class="checked">
-                ✓ Información académica
+              <li [class.checked]="tieneDatosAcademicos"
+                  [class.pending]="!tieneDatosAcademicos">
+                {{ tieneDatosAcademicos ? '✓ Información académica y laboral' : '2 Completar información académica' }}
               </li>
 
-              <li class="pending">
-                3 Agregar experiencia laboral (Completar)
+              <li [class.checked]="tieneExperienciaOProyecto"
+                  [class.pending]="!tieneExperienciaOProyecto">
+                {{ tieneExperienciaOProyecto ? '✓ Experiencia o proyectos registrados' : '3 Agregar experiencia o proyecto (Completar)' }}
               </li>
 
-              <li class="pending">
-                4 Subir currículum vitae (Completar)
+              <li [class.checked]="tieneCv"
+                  [class.pending]="!tieneCv">
+                {{ tieneCv ? '✓ Currículum vitae en PDF' : '4 Subir currículum vitae (Completar)' }}
               </li>
 
             </ul>
@@ -467,7 +478,7 @@
 
               <h3>Tu actividad</h3>
 
-              <small>Últimos 30 días</small>
+              <small>Resumen actualizado</small>
 
             </div>
 
@@ -475,7 +486,7 @@
 
               <div class="metric-item">
 
-                <span class="metric-num">8</span>
+                <span class="metric-num">{{ totalPostulaciones }}</span>
 
                 <small>Postulaciones</small>
 
@@ -483,7 +494,7 @@
 
               <div class="metric-item">
 
-                <span class="metric-num">3</span>
+                <span class="metric-num">{{ totalEnRevision }}</span>
 
                 <small>En revisión</small>
 
@@ -491,9 +502,9 @@
 
               <div class="metric-item">
 
-                <span class="metric-num">12</span>
+                <span class="metric-num">{{ totalAceptadas }}</span>
 
-                <small>Vistas al perfil</small>
+                <small>Aceptadas</small>
 
               </div>
 
@@ -525,158 +536,86 @@
             Basadas en tus habilidades y preferencias.
           </p>
 
-          <div class="jobs-grid-3">
+          @if (cargando) {
+            <p class="section-sub">Cargando recomendaciones...</p>
+          } @else {
+            <div class="jobs-grid-3">
 
-            <!-- OFERTA 1 -->
-            <div class="job-card-mini">
+              @for (oferta of ofertasRecomendadas; track oferta.idOferta) {
+                <div class="job-card-mini">
 
-              <div class="job-header">
+                  <div class="job-header">
 
-                <span class="badge-comp as">
-                  AS
-                </span>
+                    <span [class]="'badge-comp ' + oferta.color">
+                      {{ oferta.iniciales }}
+                    </span>
 
-                <div>
+                    <div>
 
-                  <small>Applaudo Studios</small>
+                      <small>{{ oferta.nombreEmpresa }}</small>
 
-                  <h4>Desarrollador Frontend Jr.</h4>
+                      <h4>{{ oferta.cargo }}</h4>
 
-                </div>
+                    </div>
 
-                <span class="match-badge">
-                  87% compatible
-                </span>
+                    @if (oferta.compatibilidad !== undefined) {
+                      <span class="match-badge">
+                        {{ oferta.compatibilidad }}% compatible
+                      </span>
+                    }
 
-              </div>
+                  </div>
 
-              <div class="job-loc">
-                📍 San Salvador · 💼 Híbrido
-              </div>
+                  <div class="job-loc">
+                    📍 {{ oferta.ubicacion }} · 💼 {{ formatearModalidad(oferta.modalidad) }}
+                  </div>
 
-              <div class="tags">
+                  <div class="tags">
 
-                <span>React</span>
-                <span>TypeScript</span>
-                <span>Sin experiencia</span>
+                    <span>{{ oferta.clasificacionOportunidad }}</span>
 
-              </div>
+                    @for (hab of oferta.habilidades.slice(0, 3); track hab.idHabilidad) {
+                      <span>{{ hab.nombreHabilidad }}</span>
+                    }
 
-              <div class="job-footer">
+                  </div>
 
-                <small>🕒 Hace 2 días</small>
+                  <div class="job-footer">
 
-                <a
-                  routerLink="/bolsa-interna"
-                  class="view-offer"
-                >
-                  Ver oferta &gt;
-                </a>
+                    <small>🕒 {{ formatearFecha(oferta.fechaPublicacion) }}</small>
 
-              </div>
+                    <a
+                      routerLink="/bolsa-interna"
+                      class="view-offer"
+                    >
+                      Ver oferta &gt;
+                    </a>
 
-            </div>
-
-            <!-- OFERTA 2 -->
-            <div class="job-card-mini">
-
-              <div class="job-header">
-
-                <span class="badge-comp ba">
-                  BA
-                </span>
-
-                <div>
-
-                  <small>Banco Agrícola</small>
-
-                  <h4>Analista de Datos</h4>
+                  </div>
 
                 </div>
-
-                <span class="match-badge">
-                  87% compatible
-                </span>
-
-              </div>
-
-              <div class="job-loc">
-                📍 Antiguo Cuscatlán · 💼 Presencial
-              </div>
-
-              <div class="tags">
-
-                <span>SQL</span>
-                <span>Power BI</span>
-                <span>Python</span>
-
-              </div>
-
-              <div class="job-footer">
-
-                <small>🕒 Hace 4 días</small>
-
-                <a
-                  routerLink="/bolsa-interna"
-                  class="view-offer"
-                >
-                  Ver oferta &gt;
-                </a>
-
-              </div>
-
-            </div>
-
-            <!-- OFERTA 3 -->
-            <div class="job-card-mini">
-
-              <div class="job-header">
-
-                <span class="badge-comp el">
-                  EL
-                </span>
-
-                <div>
-
-                  <small>Elaniin</small>
-
-                  <h4>QA Tester Trainee</h4>
-
+              } @empty {
+                <div class="job-card-mini">
+                  <div class="job-header">
+                    <div>
+                      <small>Bolsa de trabajo</small>
+                      <h4>Sin vacantes publicadas por el momento</h4>
+                    </div>
+                  </div>
+                  <p class="section-sub">
+                    Cuando las empresas publiquen nuevas oportunidades aparecerán aquí.
+                  </p>
+                  <div class="job-footer">
+                    <span></span>
+                    <a routerLink="/bolsa-interna" class="view-offer">
+                      Explorar bolsa &gt;
+                    </a>
+                  </div>
                 </div>
-
-                <span class="match-badge">
-                  87% compatible
-                </span>
-
-              </div>
-
-              <div class="job-loc">
-                📍 San Salvador · 💼 Remoto
-              </div>
-
-              <div class="tags">
-
-                <span>Testing</span>
-                <span>Pasantía</span>
-
-              </div>
-
-              <div class="job-footer">
-
-                <small>🕒 Hace 1 semana</small>
-
-                <a
-                  routerLink="/bolsa-interna"
-                  class="view-offer"
-                >
-                  Ver oferta &gt;
-                </a>
-
-              </div>
+              }
 
             </div>
-
-          </div>
+          }
 
         </div>
 
@@ -690,8 +629,9 @@
             </h3>
 
             <p>
-              Tu última actualización fue hace 2 meses.
-              Los perfiles recientes reciben más visitas.
+              {{ porcentajePerfil < 100
+                ? 'Tu perfil está al ' + porcentajePerfil + '%. Complétalo para destacar ante las empresas.'
+                : 'Tu perfil está completo al 100%. Mantenlo al día con tus nuevos proyectos y habilidades.' }}
             </p>
 
           </div>
