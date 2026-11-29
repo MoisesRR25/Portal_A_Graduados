@@ -1,7 +1,9 @@
 
-import { Component } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
+
 
 @Component({
   selector: 'app-login-empresa',
@@ -10,6 +12,12 @@ import { RouterLink } from '@angular/router';
   styleUrl: './login-empresa.css'
 })
 export class LoginEmpresa {
+
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+
+  cargando = false;
 
   // Datos del formulario
   correo = '';
@@ -60,14 +68,23 @@ export class LoginEmpresa {
 
     this.correo = correoNormalizado;
 
-    // MODO DEMOSTRACIÓN:
-    // No se consultan credenciales.
-    // No se crean sesiones.
-    // No se navega al panel empresarial.
-    // No se envían datos a la API.
-    this.mensajeAcceso =
-      'El formulario está completo, pero el inicio ' +
-      'de sesión de empresas todavía no está conectado ' +
-      'a la API. Ninguna cuenta ha sido autenticada.';
+    this.cargando = true;
+    this.auth.login(correoNormalizado, this.contrasena).subscribe({
+      next: r => {
+        this.cargando = false;
+        if (r.usuario.rol !== 'Empresa') {
+          this.auth.cerrarSesion();
+          this.mensajeAcceso = 'Esta cuenta no es de empresa. Usa el acceso de Graduado.';
+          this.cdr.markForCheck();
+          return;
+        }
+        this.router.navigate(['/mis-ofertas-empresa']);
+      },
+      error: e => {
+        this.cargando = false;
+        this.mensajeAcceso = e.error?.mensaje || 'No se pudo iniciar sesión.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

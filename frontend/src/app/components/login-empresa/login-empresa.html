@@ -310,18 +310,13 @@
 
         }
 
-        <!-- AVISO DE DEMOSTRACIÓN -->
-        <p class="demo-login-note">
-          Inicio de sesión en modo demostración.
-          No se verifican credenciales todavía.
-        </p>
-
         <!-- BOTÓN SIN ACCESO AUTOMÁTICO -->
         <button
           type="submit"
           class="btn-primary"
+          [disabled]="cargando"
         >
-          Iniciar sesión
+        {{ cargando ? 'Ingresando...' : 'Iniciar sesión' }}
         </button>
 
         <!-- ENLACE DE REGISTRO -->
