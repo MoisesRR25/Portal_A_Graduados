@@ -1,14 +1,16 @@
-
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
   HostListener,
+  OnInit,
   inject
 } from '@angular/core';
-
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { readSheet } from 'read-excel-file/browser';
 import writeExcelFile from 'write-excel-file/browser';
+import { API_URL } from '../../services/api.config';
+import { AuthService } from '../../services/auth.service';
 
 interface RegistroGraduado {
   fila: number;
@@ -20,41 +22,43 @@ interface RegistroGraduado {
   errores: string[];
 }
 
+interface HistorialCarga {
+  id: string;
+  archivo: string;
+  fecha: string;
+  total: number;
+  validos: number;
+  rechazados: number;
+  estado: string;
+}
+
 @Component({
   selector: 'app-carga-masiva',
   imports: [RouterLink],
   templateUrl: './carga-masiva.html',
   styleUrl: './carga-masiva.css'
 })
-export class CargaMasiva {
-
-  // ========================================
-  // DETECTOR DE CAMBIOS DE ANGULAR
-  // ========================================
-
+export class CargaMasiva implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  // ========================================
-  // NAVEGACIÓN Y PANELES
-  // ========================================
+  correoAdmin = '';
 
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  // ========================================
-  // ESTADO DE ARCHIVO
-  // ========================================
-
   readonly tamanoMaximo = 10 * 1024 * 1024;
   readonly anioActual = new Date().getFullYear();
-
-  // Formato provisional: dos letras y cinco números.
   private readonly formatoCarnet = /^[A-Z]{2}\d{5}$/;
 
   procesandoArchivo = false;
+  enviandoCarga = false;
   arrastrandoArchivo = false;
   archivoValidado = false;
+  cargaCompletada = false;
 
   nombreArchivo = '';
   fechaAnalisis = '';
@@ -62,158 +66,165 @@ export class CargaMasiva {
   errorArchivo = '';
   mensajeInformativo = '';
 
-  // ========================================
-  // RESULTADOS LOCALES
-  // ========================================
-
   registros: RegistroGraduado[] = [];
+  historialCargas: HistorialCarga[] = [];
 
   soloErrores = false;
   limiteVistaPrevia = 10;
-
   confirmacionAbierta = false;
 
-  // NUEVO: controlar la confirmación de la carga.
-  simulacionConfirmada = false;
+  ngOnInit(): void {
+    const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
+    const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
+    const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
+    const correo = typeof usuarioRaw?.['correo'] === 'string' ? usuarioRaw['correo'] : '';
 
-  // ========================================
-  // RESUMEN ORIGINAL DE DEMOSTRACIÓN
-  // ========================================
+    if (!sesionRaw || (rol && rol !== 'Administrador')) {
+      this.router.navigate(['/login']);
+      return;
+    }
 
-  // Estos valores son ficticios.
-  // No representan una carga realizada.
+    this.correoAdmin = correo;
+    this.cargarHistorial();
+  }
 
-  readonly resumenEjemplo = {
-    archivo: 'graduados_2025_semestre1.xlsx',
-    fecha: '15 jun. 2025',
-    total: 120,
-    validos: 116,
-    rechazados: 4
-  };
+  cargarHistorial(): void {
+    this.http.get<unknown>(`${API_URL}/carga-masiva`).subscribe({
+      next: (raw) => {
+        this.historialCargas = this.normalizarHistorial(raw);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.cdr.markForCheck();
+      }
+    });
+  }
 
-  // ========================================
-  // CONTADORES DEL ARCHIVO ACTUAL
-  // ========================================
+  private normalizarHistorial(raw: unknown): HistorialCarga[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+
+    return raw.map((item, idx) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const total = Number(obj['total'] ?? obj['totalRegistros'] ?? 0);
+      const validos = Number(obj['validos'] ?? obj['registrosValidos'] ?? obj['insertados'] ?? 0);
+      const rechazados = Number(
+        obj['rechazados'] ?? obj['registrosRechazados'] ?? obj['errores'] ?? 0
+      );
+
+      return {
+        id: String(obj['idCarga'] ?? obj['id'] ?? idx + 1),
+        archivo: String(obj['nombreArchivo'] ?? obj['archivo'] ?? `Carga #${idx + 1}`),
+        fecha: String(obj['fechaCarga'] ?? obj['fecha'] ?? 'Reciente'),
+        total: Number.isFinite(total) ? total : 0,
+        validos: Number.isFinite(validos) ? validos : 0,
+        rechazados: Number.isFinite(rechazados) ? rechazados : 0,
+        estado: String(obj['estado'] ?? 'Procesada')
+      };
+    });
+  }
+
+  get ultimaCarga(): HistorialCarga | null {
+    return this.historialCargas[0] ?? null;
+  }
 
   get totalRegistrosActual(): number {
     return this.registros.length;
   }
 
   get totalValidosActual(): number {
-    return this.registros.filter(
-      registro => registro.errores.length === 0
-    ).length;
+    return this.registros.filter(registro => registro.errores.length === 0).length;
   }
 
   get totalErroresActual(): number {
-    return this.registros.filter(
-      registro => registro.errores.length > 0
-    ).length;
+    return this.registros.filter(registro => registro.errores.length > 0).length;
   }
-
-  // NUEVO: pendientes de activación simulados.
-
-  get totalPendientesActivacion(): number {
-    return this.simulacionConfirmada
-      ? this.totalValidosActual
-      : 0;
-  }
-
-  // ========================================
-  // CONTADORES VISIBLES EN RESUMEN
-  // ========================================
 
   get totalResumen(): number {
-    return this.archivoValidado
-      ? this.totalRegistrosActual
-      : this.resumenEjemplo.total;
+    if (this.archivoValidado) {
+      return this.totalRegistrosActual;
+    }
+    return this.ultimaCarga?.total ?? 0;
   }
 
   get validosResumen(): number {
-    return this.archivoValidado
-      ? this.totalValidosActual
-      : this.resumenEjemplo.validos;
+    if (this.archivoValidado) {
+      return this.totalValidosActual;
+    }
+    return this.ultimaCarga?.validos ?? 0;
   }
 
   get rechazadosResumen(): number {
-    return this.archivoValidado
-      ? this.totalErroresActual
-      : this.resumenEjemplo.rechazados;
+    if (this.archivoValidado) {
+      return this.totalErroresActual;
+    }
+    return this.ultimaCarga?.rechazados ?? 0;
   }
 
   get nombreResumen(): string {
-    return this.archivoValidado
-      ? this.nombreArchivo
-      : this.resumenEjemplo.archivo;
+    if (this.archivoValidado) {
+      return this.nombreArchivo;
+    }
+    return this.ultimaCarga?.archivo ?? 'Sin cargas registradas';
   }
 
   get fechaResumen(): string {
-    return this.archivoValidado
-      ? this.fechaAnalisis
-      : this.resumenEjemplo.fecha;
+    if (this.archivoValidado) {
+      return this.fechaAnalisis;
+    }
+    return this.ultimaCarga?.fecha ?? '—';
   }
 
   get estadoResumen(): string {
-
-    if (!this.archivoValidado) {
-      return 'Ejemplo visual';
+    if (this.archivoValidado) {
+      if (this.cargaCompletada) {
+        return 'Enviada a la API';
+      }
+      if (this.totalErroresActual > 0) {
+        return 'Validado con observaciones';
+      }
+      return 'Validado sin observaciones';
     }
-
-    if (this.simulacionConfirmada) {
-      return 'Simulación finalizada';
-    }
-
-    if (this.totalErroresActual > 0) {
-      return 'Validado con observaciones';
-    }
-
-    return 'Validado sin observaciones';
+    return this.ultimaCarga?.estado ?? 'Historial';
   }
 
-  // ========================================
-  // NUEVO: ESTADO DE CADA REGISTRO
-  // ========================================
-
   obtenerEstadoRegistro(registro: RegistroGraduado): string {
-
     if (registro.errores.length > 0) {
       return 'Rechazado';
     }
-
-    if (this.simulacionConfirmada) {
-      return 'Pendiente de activación (simulado)';
+    if (this.cargaCompletada) {
+      return 'Procesado';
     }
-
     return 'Apto para carga';
   }
 
-  // ========================================
-  // VISTA PREVIA
-  // ========================================
-
   get registrosFiltrados(): RegistroGraduado[] {
-
     if (this.soloErrores) {
-      return this.registros.filter(
-        registro => registro.errores.length > 0
-      );
+      return this.registros.filter(registro => registro.errores.length > 0);
     }
-
     return this.registros;
   }
 
   get registrosVistaPrevia(): RegistroGraduado[] {
-    return this.registrosFiltrados.slice(
-      0,
-      this.limiteVistaPrevia
-    );
+    return this.registrosFiltrados.slice(0, this.limiteVistaPrevia);
   }
 
   get hayMasRegistros(): boolean {
-    return (
-      this.registrosFiltrados.length >
-      this.limiteVistaPrevia
-    );
+    return this.registrosFiltrados.length > this.limiteVistaPrevia;
+  }
+
+  get nombreAdminVisible(): string {
+    const base = this.correoAdmin.split('@')[0] || 'Administrador';
+    return base.replace(/[._-]+/g, ' ').trim() || 'Administrador';
+  }
+
+  get inicialesAdmin(): string {
+    const partes = this.nombreAdminVisible.split(/\s+/).filter(Boolean);
+    if (partes.length >= 2) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return (partes[0]?.slice(0, 2) || 'AD').toUpperCase();
   }
 
   alternarFiltroErrores(): void {
@@ -225,14 +236,8 @@ export class CargaMasiva {
     this.limiteVistaPrevia += 50;
   }
 
-  // ========================================
-  // MENÚ MÓVIL
-  // ========================================
-
   alternarMenu(): void {
-
     this.menuAbierto = !this.menuAbierto;
-
     if (this.menuAbierto) {
       this.cerrarNotificaciones();
     }
@@ -242,27 +247,16 @@ export class CargaMasiva {
     this.menuAbierto = false;
   }
 
-  // ========================================
-  // NOTIFICACIONES
-  // ========================================
-
   alternarNotificaciones(): void {
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
   }
 
-  // ========================================
-  // ACCESO Y SEGURIDAD
-  // ========================================
-
   abrirSeguridad(): void {
-
     this.seguridadAbierta = true;
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarConfirmacion();
@@ -272,23 +266,17 @@ export class CargaMasiva {
     this.seguridadAbierta = false;
   }
 
-  // ========================================
-  // DESCARGAR PLANTILLA EXCEL
-  // ========================================
-
   async descargarPlantilla(): Promise<void> {
-
     this.errorArchivo = '';
     this.mensajeInformativo = '';
 
     try {
-
       const encabezados = [
-        'Nombre completo',
-        'Correo',
-        'Carnet',
-        'Año de graduación',
-        'Estado laboral'
+        { type: String, value: 'Nombre completo' },
+        { type: String, value: 'Correo' },
+        { type: String, value: 'Carnet' },
+        { type: String, value: 'Año de graduación' },
+        { type: String, value: 'Estado laboral' }
       ];
 
       const columnas = [
@@ -299,48 +287,31 @@ export class CargaMasiva {
         { width: 28 }
       ];
 
-      const datos = [
-        encabezados
-      ];
+      const exportarExcel: any = writeExcelFile;
+      const resultado: unknown = await exportarExcel([encabezados], {
+        sheet: 'Graduados',
+        columns: columnas,
+        stickyRowsCount: 1,
+        fileName: 'plantilla_graduados.xlsx'
+      });
 
-      await writeExcelFile(
-        datos,
-        {
-          sheet: 'Graduados',
-          columns: columnas,
-          stickyRowsCount: 1
-        }
-      ).toFile('plantilla_graduados.xlsx');
+      if (resultado instanceof Blob) {
+        this.descargarBlob(resultado, 'plantilla_graduados.xlsx');
+      }
 
       this.mensajeInformativo =
-        'Se generó la plantilla Excel. ' +
-        'Completa los datos debajo de los encabezados ' +
-        'y conserva el formato .xlsx.';
-
+        'Se generó la plantilla Excel. Completa los datos debajo de los encabezados y conserva el formato .xlsx.';
     } catch {
-
       this.errorArchivo =
-        'No se pudo generar la plantilla Excel. ' +
-        'Comprueba que las bibliotecas estén instaladas.';
-
+        'No se pudo generar la plantilla Excel. Comprueba que las bibliotecas estén instaladas.';
     } finally {
-
       this.cdr.markForCheck();
     }
   }
 
-  // ========================================
-  // SELECCIONAR ARCHIVO
-  // ========================================
-
-  async alSeleccionarArchivo(
-    evento: Event
-  ): Promise<void> {
-
+  async alSeleccionarArchivo(evento: Event): Promise<void> {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.item(0);
-
-    // Permite seleccionar nuevamente el mismo archivo.
     entrada.value = '';
 
     if (!archivo) {
@@ -350,65 +321,41 @@ export class CargaMasiva {
     await this.procesarArchivo(archivo);
   }
 
-  // ========================================
-  // ARRASTRAR ARCHIVO
-  // ========================================
-
   permitirSoltar(evento: DragEvent): void {
-
     evento.preventDefault();
-
-    if (this.procesandoArchivo) {
+    if (this.procesandoArchivo || this.enviandoCarga) {
       return;
     }
-
     this.arrastrandoArchivo = true;
   }
 
   salirArrastre(evento: DragEvent): void {
-
     evento.preventDefault();
-
     this.arrastrandoArchivo = false;
   }
 
-  async alSoltarArchivo(
-    evento: DragEvent
-  ): Promise<void> {
-
+  async alSoltarArchivo(evento: DragEvent): Promise<void> {
     evento.preventDefault();
-
     this.arrastrandoArchivo = false;
 
-    if (this.procesandoArchivo) {
+    if (this.procesandoArchivo || this.enviandoCarga) {
       return;
     }
 
     const archivos = evento.dataTransfer?.files;
-
     if (!archivos || archivos.length === 0) {
       return;
     }
 
     if (archivos.length > 1) {
-
-      this.errorArchivo =
-        'Selecciona únicamente un archivo Excel a la vez.';
-
+      this.errorArchivo = 'Selecciona únicamente un archivo Excel a la vez.';
       return;
     }
 
     await this.procesarArchivo(archivos[0]);
   }
 
-  // ========================================
-  // NORMALIZAR ENCABEZADOS
-  // ========================================
-
-  private normalizarEncabezado(
-    valor: unknown
-  ): string {
-
+  private normalizarEncabezado(valor: unknown): string {
     return String(valor ?? '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -417,156 +364,68 @@ export class CargaMasiva {
       .trim();
   }
 
-  // ========================================
-  // CONVERTIR CELDA A TEXTO
-  // ========================================
-
-  private valorCelda(
-    valor: unknown
-  ): string {
-
+  private valorCelda(valor: unknown): string {
     if (valor === null || valor === undefined) {
       return '';
     }
-
     return String(valor).trim();
   }
 
-  // ========================================
-  // VALIDAR ARCHIVO EXCEL
-  // ========================================
-
-  async procesarArchivo(
-    archivo: File
-  ): Promise<void> {
-
-    if (this.procesandoArchivo) {
+  async procesarArchivo(archivo: File): Promise<void> {
+    if (this.procesandoArchivo || this.enviandoCarga) {
       return;
     }
-
-    // Limpiar resultados de un análisis anterior.
 
     this.errorArchivo = '';
     this.mensajeInformativo = '';
     this.nombreArchivo = '';
     this.fechaAnalisis = '';
     this.archivoValidado = false;
+    this.cargaCompletada = false;
 
     this.registros = [];
     this.soloErrores = false;
     this.limiteVistaPrevia = 10;
-
-    this.simulacionConfirmada = false;
-
     this.cerrarConfirmacion();
 
-    // ========================================
-    // VALIDAR EXTENSIÓN
-    // ========================================
-
     if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
-
       this.errorArchivo =
-        'Formato no permitido. ' +
-        'Selecciona un archivo Excel con extensión .xlsx. ' +
-        'Los archivos .xls antiguos no son compatibles.';
-
+        'Formato no permitido. Selecciona un archivo Excel con extensión .xlsx.';
       return;
     }
-
-    // ========================================
-    // VALIDAR ARCHIVO VACÍO
-    // ========================================
 
     if (archivo.size === 0) {
-
-      this.errorArchivo =
-        'El archivo está vacío. Selecciona otro archivo.';
-
+      this.errorArchivo = 'El archivo está vacío. Selecciona otro archivo.';
       return;
     }
-
-    // ========================================
-    // VALIDAR TAMAÑO MÁXIMO
-    // ========================================
 
     if (archivo.size > this.tamanoMaximo) {
-
-      this.errorArchivo =
-        'El archivo supera el tamaño máximo de 10 MB.';
-
+      this.errorArchivo = 'El archivo supera el tamaño máximo de 10 MB.';
       return;
     }
 
-    // ========================================
-    // INICIAR PROCESAMIENTO
-    // ========================================
-
     this.procesandoArchivo = true;
-
-    // Conservar corrección de actualización de Angular.
     this.cdr.markForCheck();
 
-    let temporizadorLectura:
-      ReturnType<typeof setTimeout> | undefined;
+    let temporizadorLectura: ReturnType<typeof setTimeout> | undefined;
 
     try {
-
-      console.info(
-        '[Carga masiva] Iniciando lectura:',
-        archivo.size,
-        'bytes'
-      );
-
-      // ========================================
-      // LEER ARCHIVO EXCEL
-      // ========================================
-      // Límite de espera de 15 segundos.
-
       const filas = await Promise.race([
-
         readSheet(archivo),
-
         new Promise<never>((_, reject) => {
-
           temporizadorLectura = setTimeout(() => {
-
-            reject(
-              new Error(
-                'Tiempo máximo de lectura superado (15 segundos).'
-              )
-            );
-
+            reject(new Error('Tiempo máximo de lectura superado (15 segundos).'));
           }, 15000);
         })
       ]);
 
-      console.info(
-        '[Carga masiva] Filas leídas:',
-        filas.length
-      );
-
-      // ========================================
-      // VALIDAR CANTIDAD DE FILAS
-      // ========================================
-
       if (filas.length < 2) {
-
         this.errorArchivo =
-          'El archivo debe contener los encabezados ' +
-          'y al menos una fila con datos.';
-
+          'El archivo debe contener los encabezados y al menos una fila con datos.';
         return;
       }
 
-      // ========================================
-      // VALIDAR ENCABEZADOS
-      // ========================================
-
-      const encabezados = filas[0].map(
-        valor => this.normalizarEncabezado(valor)
-      );
-
+      const encabezados = filas[0].map(valor => this.normalizarEncabezado(valor));
       const columnasRequeridas = [
         'nombre completo',
         'correo',
@@ -575,182 +434,80 @@ export class CargaMasiva {
         'estado laboral'
       ];
 
-      const posiciones = columnasRequeridas.map(
-        nombre => encabezados.indexOf(nombre)
-      );
+      const posiciones = columnasRequeridas.map(nombre => encabezados.indexOf(nombre));
 
       if (posiciones.some(posicion => posicion === -1)) {
-
         this.errorArchivo =
-          'El archivo no contiene las cinco columnas ' +
-          'requeridas: Nombre completo, Correo, Carnet, ' +
-          'Año de graduación y Estado laboral. ' +
-          'Descarga la plantilla y vuelve a intentarlo.';
-
+          'El archivo no contiene las cinco columnas requeridas: Nombre completo, Correo, Carnet, Año de graduación y Estado laboral.';
         return;
       }
 
-      // ========================================
-      // VALIDAR ENCABEZADOS DUPLICADOS
-      // ========================================
-
-      const encabezadosRepetidos =
-        columnasRequeridas.some(
-          nombre =>
-            encabezados.filter(
-              encabezado => encabezado === nombre
-            ).length > 1
-        );
+      const encabezadosRepetidos = columnasRequeridas.some(
+        nombre => encabezados.filter(encabezado => encabezado === nombre).length > 1
+      );
 
       if (encabezadosRepetidos) {
-
         this.errorArchivo =
-          'El archivo contiene encabezados duplicados. ' +
-          'Cada columna requerida debe aparecer una sola vez.';
-
+          'El archivo contiene encabezados duplicados. Cada columna requerida debe aparecer una sola vez.';
         return;
       }
-
-      // ========================================
-      // CONTROL DE CORREOS Y CARNETS DUPLICADOS
-      // ========================================
-      // Solo se valida dentro del archivo.
-      // No se consulta PostgreSQL.
 
       const correosEncontrados = new Set<string>();
       const carnetsEncontrados = new Set<string>();
-
       const resultados: RegistroGraduado[] = [];
 
-      // ========================================
-      // RECORRER LOS REGISTROS
-      // ========================================
-
       for (let indice = 1; indice < filas.length; indice++) {
-
         const fila = filas[indice];
-
         if (!fila) {
           continue;
         }
 
-        const nombre = this.valorCelda(
-          fila[posiciones[0]]
-        );
+        const nombre = this.valorCelda(fila[posiciones[0]]);
+        const correo = this.valorCelda(fila[posiciones[1]]);
+        const carnet = this.valorCelda(fila[posiciones[2]]).toUpperCase();
+        const anio = this.valorCelda(fila[posiciones[3]]);
+        const estadoLaboral = this.valorCelda(fila[posiciones[4]]);
 
-        const correo = this.valorCelda(
-          fila[posiciones[1]]
-        );
-
-        const carnet = this.valorCelda(
-          fila[posiciones[2]]
-        ).toUpperCase();
-
-        const anio = this.valorCelda(
-          fila[posiciones[3]]
-        );
-
-        const estadoLaboral = this.valorCelda(
-          fila[posiciones[4]]
-        );
-
-        // Omitir filas completamente vacías.
-
-        if (
-          !nombre &&
-          !correo &&
-          !carnet &&
-          !anio &&
-          !estadoLaboral
-        ) {
+        if (!nombre && !correo && !carnet && !anio && !estadoLaboral) {
           continue;
         }
 
         const errores: string[] = [];
 
-        // ========================================
-        // VALIDAR NOMBRE
-        // ========================================
-
         if (nombre.length < 3) {
-
-          errores.push(
-            'Nombre completo obligatorio (mínimo 3 caracteres)'
-          );
+          errores.push('Nombre completo obligatorio (mínimo 3 caracteres)');
         }
 
-        // ========================================
-        // VALIDAR CORREO
-        // ========================================
-
-        const correoNormalizado =
-          correo.toLowerCase();
-
-        const formatoCorreo =
-          /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const correoNormalizado = correo.toLowerCase();
+        const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         if (!formatoCorreo.test(correo)) {
-
-          errores.push(
-            'Correo electrónico inválido'
-          );
+          errores.push('Correo electrónico inválido');
         }
 
-        // Comprobar correos duplicados.
-
         if (correoNormalizado) {
-
-          if (
-            correosEncontrados.has(correoNormalizado)
-          ) {
-
-            errores.push(
-              'Correo duplicado dentro del archivo'
-            );
-
+          if (correosEncontrados.has(correoNormalizado)) {
+            errores.push('Correo duplicado dentro del archivo');
           } else {
-
             correosEncontrados.add(correoNormalizado);
           }
         }
 
-        // ========================================
-        // VALIDAR CARNET
-        // ========================================
-
         if (!carnet) {
-
-          errores.push(
-            'Carnet obligatorio'
-          );
-
+          errores.push('Carnet obligatorio');
         } else if (!this.formatoCarnet.test(carnet)) {
-
           errores.push(
-            'Carnet inválido: debe contener dos letras ' +
-            'y cinco números. Ejemplo: RR23015'
+            'Carnet inválido: debe contener dos letras y cinco números. Ejemplo: RR23015'
           );
         }
 
-        // Comprobar carnets duplicados.
-
         if (carnet) {
-
           if (carnetsEncontrados.has(carnet)) {
-
-            errores.push(
-              'Carnet duplicado dentro del archivo'
-            );
-
+            errores.push('Carnet duplicado dentro del archivo');
           } else {
-
             carnetsEncontrados.add(carnet);
           }
         }
-
-        // ========================================
-        // VALIDAR AÑO DE GRADUACIÓN
-        // ========================================
 
         const formatoAnio = /^\d{4}$/;
         const numeroAnio = Number(anio);
@@ -761,33 +518,16 @@ export class CargaMasiva {
           numeroAnio < 1990 ||
           numeroAnio > this.anioActual
         ) {
-
           errores.push(
-            'Año de graduación inválido: debe estar entre 1990 y ' +
-            this.anioActual
+            `Año de graduación inválido: debe estar entre 1990 y ${this.anioActual}`
           );
         }
-
-        // ========================================
-        // VALIDAR ESTADO LABORAL
-        // ========================================
 
         if (!estadoLaboral) {
-
-          errores.push(
-            'Estado laboral obligatorio'
-          );
-
+          errores.push('Estado laboral obligatorio');
         } else if (estadoLaboral.length > 80) {
-
-          errores.push(
-            'Estado laboral demasiado largo'
-          );
+          errores.push('Estado laboral demasiado largo');
         }
-
-        // ========================================
-        // GUARDAR RESULTADOS EN MEMORIA
-        // ========================================
 
         resultados.push({
           fila: indice + 1,
@@ -800,114 +540,56 @@ export class CargaMasiva {
         });
       }
 
-      // ========================================
-      // COMPROBAR QUE EXISTAN REGISTROS
-      // ========================================
-
       if (resultados.length === 0) {
-
-        this.errorArchivo =
-          'El archivo no contiene registros de graduados.';
-
+        this.errorArchivo = 'El archivo no contiene registros de graduados.';
         return;
       }
 
-      // ========================================
-      // MOSTRAR RESULTADOS
-      // ========================================
-
       this.registros = resultados;
-
       this.nombreArchivo = archivo.name;
-
-      this.fechaAnalisis = new Date()
-        .toLocaleDateString('es-SV', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric'
-        });
-
+      this.fechaAnalisis = new Date().toLocaleDateString('es-SV', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
       this.archivoValidado = true;
 
       const validos = this.totalValidosActual;
       const rechazados = this.totalErroresActual;
 
-      this.mensajeInformativo =
-        'Archivo leído y validado localmente. ' +
-        `Resultado: ${validos} ` +
-        `${validos === 1 ? 'registro válido' : 'registros válidos'} y ` +
-        `${rechazados} ` +
-        `${rechazados === 1 ? 'registro rechazado' : 'registros rechazados'}. ` +
-        'No se guardó ningún dato en PostgreSQL.';
-
+      this.mensajeInformativo = `Archivo leído y validado: ${validos} ${
+        validos === 1 ? 'registro válido' : 'registros válidos'
+      } y ${rechazados} ${
+        rechazados === 1 ? 'registro rechazado' : 'registros rechazados'
+      }.`;
     } catch (error) {
-
-      console.error(
-        '[Carga masiva] Error al leer o validar Excel:',
-        error
-      );
-
       this.errorArchivo =
-        'No fue posible leer el archivo Excel. ' +
-        'Comprueba que sea un .xlsx válido, ' +
-        'que no esté protegido con contraseña ' +
-        'y que no esté dañado.' +
-        (
-          error instanceof Error
-            ? ' Detalle: ' + error.message
-            : ''
-        );
-
+        'No fue posible leer el archivo Excel. Comprueba que sea un .xlsx válido y no esté protegido.' +
+        (error instanceof Error ? ` Detalle: ${error.message}` : '');
     } finally {
-
-      // ========================================
-      // FINALIZAR PROCESAMIENTO
-      // ========================================
-
       if (temporizadorLectura !== undefined) {
         clearTimeout(temporizadorLectura);
       }
-
       this.procesandoArchivo = false;
-
-      // CORRECCIÓN CONSERVADA:
-      // Notificar a Angular que debe actualizar la interfaz.
-
       this.cdr.markForCheck();
     }
   }
 
-  // ========================================
-  // DESCARGAR REPORTE DE ERRORES
-  // ========================================
-
   descargarReporteErrores(): void {
-
     this.errorArchivo = '';
 
     if (!this.archivoValidado) {
-
-      this.errorArchivo =
-        'Selecciona y valida primero un archivo Excel. ' +
-        'El resumen inicial es solo un ejemplo.';
-
+      this.errorArchivo = 'Selecciona y valida primero un archivo Excel.';
       return;
     }
 
-    const rechazados = this.registros.filter(
-      registro => registro.errores.length > 0
-    );
-
+    const rechazados = this.registros.filter(registro => registro.errores.length > 0);
     if (rechazados.length === 0) {
-
-      this.mensajeInformativo =
-        'No se encontraron errores en el archivo seleccionado.';
-
+      this.mensajeInformativo = 'No se encontraron errores en el archivo seleccionado.';
       return;
     }
 
     const filas: string[][] = [
-
       [
         'Fila',
         'Nombre completo',
@@ -917,7 +599,6 @@ export class CargaMasiva {
         'Estado laboral',
         'Errores'
       ],
-
       ...rechazados.map(registro => [
         String(registro.fila),
         registro.nombre,
@@ -929,34 +610,20 @@ export class CargaMasiva {
       ])
     ];
 
-    this.generarCSV(
-      filas,
-      'reporte_errores_graduados.csv'
-    );
-
+    this.generarCSV(filas, 'reporte_errores_graduados.csv');
     this.mensajeInformativo =
-      'Se generó el reporte de errores en formato CSV, ' +
-      'compatible con Excel.';
+      'Se generó el reporte de errores en formato CSV compatible con Excel.';
   }
 
-  // ========================================
-  // NUEVO: REPORTE COMPLETO DE RESULTADOS
-  // ========================================
-
   descargarReporteResultados(): void {
-
     this.errorArchivo = '';
 
     if (!this.archivoValidado) {
-
-      this.errorArchivo =
-        'Selecciona y valida primero un archivo Excel.';
-
+      this.errorArchivo = 'Selecciona y valida primero un archivo Excel.';
       return;
     }
 
     const filas: string[][] = [
-
       [
         'Fila',
         'Nombre completo',
@@ -965,134 +632,67 @@ export class CargaMasiva {
         'Año de graduación',
         'Estado laboral',
         'Resultado de validación',
-        'Estado de activación simulado',
+        'Estado de carga',
         'Errores'
       ],
-
       ...this.registros.map(registro => [
-
         String(registro.fila),
         registro.nombre,
         registro.correo,
         registro.carnet,
         registro.anio,
         registro.estadoLaboral,
-
-        registro.errores.length === 0
-          ? 'Aceptado en validación local'
-          : 'Rechazado',
-
+        registro.errores.length === 0 ? 'Válido' : 'Rechazado',
         this.obtenerEstadoRegistro(registro),
-
-        registro.errores.length === 0
-          ? 'Sin errores'
-          : registro.errores.join(' | ')
+        registro.errores.length === 0 ? 'Sin errores' : registro.errores.join(' | ')
       ])
     ];
 
-    this.generarCSV(
-      filas,
-      'reporte_resultados_graduados.csv'
-    );
-
+    this.generarCSV(filas, 'reporte_resultados_graduados.csv');
     this.mensajeInformativo =
-      'Se generó el reporte completo de registros ' +
-      'aceptados y rechazados. ' +
-      'El reporte corresponde únicamente a la validación local.';
+      'Se generó el reporte completo de registros válidos y rechazados.';
   }
 
-  // ========================================
-  // GENERAR ARCHIVOS CSV
-  // ========================================
-
-  private generarCSV(
-    filas: string[][],
-    nombre: string
-  ): void {
-
+  private generarCSV(filas: string[][], nombre: string): void {
     const contenido =
       '\uFEFFsep=;\r\n' +
-      filas.map(
-        fila => fila.map(
-          celda => this.escaparCSV(celda)
-        ).join(';')
-      ).join('\r\n');
+      filas.map(fila => fila.map(celda => this.escaparCSV(celda)).join(';')).join('\r\n');
 
-    const archivo = new Blob(
-      [contenido],
-      {
-        type: 'text/csv;charset=utf-8;'
-      }
-    );
-
-    this.descargarBlob(
-      archivo,
-      nombre
-    );
+    const archivo = new Blob([contenido], {
+      type: 'text/csv;charset=utf-8;'
+    });
+    this.descargarBlob(archivo, nombre);
   }
-
-  // ========================================
-  // PROTEGER CELDAS EN EXPORTACIÓN CSV
-  // ========================================
 
   private escaparCSV(valor: string): string {
-
-    // Evitar que los valores se interpreten
-    // como fórmulas al abrir el CSV en Excel.
-
-    const contenido =
-      /^[\s]*[=+\-@]/.test(valor)
-        ? "'" + valor
-        : valor;
-
-    return '"' +
-      contenido.replace(/"/g, '""') +
-      '"';
+    const contenido = /^[\s]*[=+\-@]/.test(valor) ? `'${valor}` : valor;
+    return `"${contenido.replace(/"/g, '""')}"`;
   }
 
-  // ========================================
-  // DESCARGA DE ARCHIVOS
-  // ========================================
-
-  private descargarBlob(
-    archivo: Blob,
-    nombre: string
-  ): void {
-
+  private descargarBlob(archivo: Blob, nombre: string): void {
     const url = URL.createObjectURL(archivo);
-
     const enlace = document.createElement('a');
-
     enlace.href = url;
     enlace.download = nombre;
-
     document.body.appendChild(enlace);
-
     enlace.click();
     enlace.remove();
-
-    // Liberar la URL después de la descarga.
 
     setTimeout(() => {
       URL.revokeObjectURL(url);
     }, 1000);
   }
 
-  // ========================================
-  // CONFIRMACIÓN DE SIMULACIÓN
-  // ========================================
-
   abrirConfirmacion(): void {
-
     if (
       !this.archivoValidado ||
       this.totalValidosActual === 0 ||
-      this.simulacionConfirmada ||
-      this.procesandoArchivo
+      this.cargaCompletada ||
+      this.procesandoArchivo ||
+      this.enviandoCarga
     ) {
       return;
     }
-
     this.confirmacionAbierta = true;
   }
 
@@ -1100,84 +700,98 @@ export class CargaMasiva {
     this.confirmacionAbierta = false;
   }
 
-  confirmarSimulacion(): void {
-
+  confirmarCarga(): void {
     if (
       !this.archivoValidado ||
       this.totalValidosActual === 0 ||
-      this.simulacionConfirmada ||
-      !this.confirmacionAbierta
+      this.cargaCompletada ||
+      this.enviandoCarga
     ) {
-
       this.cerrarConfirmacion();
       return;
     }
 
-    // NUEVO: marcar la carga como simulada.
-    // No se crean cuentas ni se importan registros reales.
+    const registrosValidos = this.registros
+      .filter(registro => registro.errores.length === 0)
+      .map(registro => ({
+        nombreCompleto: registro.nombre,
+        correo: registro.correo,
+        carnet: registro.carnet,
+        anioGraduacion: Number(registro.anio),
+        estadoLaboral: registro.estadoLaboral
+      }));
 
-    this.simulacionConfirmada = true;
-
+    this.enviandoCarga = true;
     this.errorArchivo = '';
+    this.cdr.markForCheck();
 
-    const validos = this.totalValidosActual;
-    const rechazados = this.totalErroresActual;
+    this.http
+      .post(`${API_URL}/carga-masiva`, {
+        nombreArchivo: this.nombreArchivo,
+        registros: registrosValidos
+      })
+      .subscribe({
+        next: () => {
+          this.enviandoCarga = false;
+          this.cargaCompletada = true;
+          this.mensajeInformativo = `Carga masiva enviada correctamente (${registrosValidos.length} ${
+            registrosValidos.length === 1 ? 'registro válido' : 'registros válidos'
+          }).`;
+          this.cerrarConfirmacion();
+          this.cargarHistorial();
+          this.cdr.markForCheck();
+        },
+        error: (e: unknown) => {
+          const errObj = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
+          const errBody = (errObj['error'] && typeof errObj['error'] === 'object'
+            ? errObj['error']
+            : {}) as Record<string, unknown>;
 
-    this.mensajeInformativo =
-      'Simulación finalizada. ' +
-      `${validos} ` +
-      `${validos === 1 ? 'registro quedaría' : 'registros quedarían'} ` +
-      'en estado pendiente de activación. ' +
-      `${rechazados} ` +
-      `${rechazados === 1 ? 'registro sería rechazado' : 'registros serían rechazados'}. ` +
-      'No se importó ningún graduado ni se guardaron datos en PostgreSQL.';
-
-    this.cerrarConfirmacion();
+          this.enviandoCarga = false;
+          this.errorArchivo =
+            typeof errBody['mensaje'] === 'string'
+              ? errBody['mensaje']
+              : 'No se pudo enviar la carga masiva al servidor.';
+          this.cerrarConfirmacion();
+          this.cdr.markForCheck();
+        }
+      });
   }
 
-  // ========================================
-  // LIMPIAR RESULTADOS
-  // ========================================
-
   limpiarAnalisis(): void {
-
-    if (this.procesandoArchivo) {
+    if (this.procesandoArchivo || this.enviandoCarga) {
       return;
     }
 
     this.registros = [];
-
     this.archivoValidado = false;
+    this.cargaCompletada = false;
     this.procesandoArchivo = false;
     this.arrastrandoArchivo = false;
 
     this.nombreArchivo = '';
     this.fechaAnalisis = '';
-
     this.errorArchivo = '';
     this.mensajeInformativo = '';
 
     this.soloErrores = false;
     this.limiteVistaPrevia = 10;
-
-    this.simulacionConfirmada = false;
-
     this.cerrarConfirmacion();
   }
 
   cerrarMensajes(): void {
-
     this.errorArchivo = '';
     this.mensajeInformativo = '';
   }
 
-  // ========================================
-  // TECLA ESCAPE
-  // ========================================
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
+  }
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarSeguridad();
