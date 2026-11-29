@@ -1,4 +1,3 @@
-
 <div class="portal-shell">
 
   <!-- MENÚ LATERAL DE EMPRESA -->
@@ -100,14 +99,14 @@
       </button>
 
       <!-- CERRAR SESIÓN -->
-      <a
-        routerLink="/"
-        class="footer-link"
-        (click)="cerrarMenu()"
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
       >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
 
@@ -199,14 +198,11 @@
                 <span aria-hidden="true">🔔</span>
 
                 <strong>
-                  Sin notificaciones disponibles
+                  Gestión de ofertas y postulaciones
                 </strong>
 
                 <p>
-                  Los avisos de ofertas,
-                  postulaciones y verificaciones
-                  aparecerán aquí cuando
-                  integremos la API.
+                  Al publicar una vacante, revisa su estado en «Mis ofertas» y los postulantes en «Candidatos».
                 </p>
 
               </div>
@@ -221,13 +217,13 @@
         <div class="company-chip">
 
           <span class="company-avatar">
-            SV
+            {{ inicialesEmpresa }}
           </span>
 
           <div class="company-meta">
 
             <span class="company-name">
-              Soluciones SV
+              {{ nombreEmpresaVisible }}
             </span>
 
             <span class="company-role">
@@ -256,20 +252,6 @@
         <p class="page-subtitle">
           Completa la información para conectar
           con el talento de la UES.
-        </p>
-
-      </div>
-
-      <!-- AVISO SOBRE EL FORMULARIO -->
-      <div class="demo-notice">
-
-        <span aria-hidden="true">ℹ️</span>
-
-        <p>
-          <strong>Modo demostración.</strong>
-          Puedes completar, validar y revisar
-          una oferta, pero todavía no se enviará
-          a la Escuela ni se guardará en PostgreSQL.
         </p>
 
       </div>
@@ -466,15 +448,15 @@
                   [(ngModel)]="modalidadOferta"
                   required
                 >
-                  <option value="hibrido">
+                  <option value="Hibrido">
                     Híbrido
                   </option>
 
-                  <option value="presencial">
+                  <option value="Presencial">
                     Presencial
                   </option>
 
-                  <option value="remoto">
+                  <option value="Remoto">
                     Remoto
                   </option>
                 </select>
@@ -483,10 +465,7 @@
 
             </div>
 
-            <!-- ================================== -->
-            <!-- NUEVO: RANGO SALARIAL OPCIONAL -->
-            <!-- ================================== -->
-
+            <!-- RANGO SALARIAL OPCIONAL -->
             <div class="field-grid-2">
 
               <div class="field-group">
@@ -539,7 +518,6 @@
 
             </div>
 
-            <!-- VALIDACIÓN DEL RANGO SALARIAL -->
             @if (
               errorRangoSalarial &&
               (
@@ -555,7 +533,6 @@
               </div>
             }
 
-            <!-- AVISO SOBRE EL RANGO SALARIAL -->
             <div class="field-group">
 
               <small
@@ -564,8 +541,7 @@
               >
                 El rango salarial es opcional.
                 Completa ambos valores o deja ambos campos
-                vacíos. Las ofertas sin rango salarial
-                requieren revisión administrativa.
+                vacíos. Las ofertas sin rango salarial o la primera oferta de la empresa pasan a revisión administrativa.
               </small>
 
             </div>
@@ -659,7 +635,7 @@
 
             </div>
 
-            <!-- HABILIDADES -->
+            <!-- HABILIDADES DEL CATÁLOGO -->
             <div class="field-group">
 
               <label for="habilidadesOferta">
@@ -668,20 +644,34 @@
 
               <div class="skill-input-row">
 
-                <input
+                <select
                   id="habilidadesOferta"
-                  name="habilidadNueva"
-                  type="text"
-                  placeholder="Ej. JavaScript"
-                  [(ngModel)]="habilidadNueva"
-                  (keydown.enter)="agregarHabilidadConEnter($event)"
-                  maxlength="40"
-                />
+                  name="habilidadSeleccionadaId"
+                  [(ngModel)]="habilidadSeleccionadaId"
+                  [disabled]="cargandoCatalogo || catalogoHabilidades.length === 0"
+                >
+                  <option value="">
+                    {{
+                      cargandoCatalogo
+                        ? 'Cargando catálogo...'
+                        : catalogoHabilidades.length === 0
+                          ? 'Catálogo no disponible'
+                          : 'Seleccionar habilidad del catálogo'
+                    }}
+                  </option>
+
+                  @for (hab of catalogoHabilidades; track hab.idHabilidad) {
+                    <option [value]="hab.idHabilidad">
+                      {{ hab.nombreHabilidad }} ({{ hab.categoria }})
+                    </option>
+                  }
+                </select>
 
                 <button
                   type="button"
                   class="btn-add-skill"
-                  (click)="agregarHabilidad()"
+                  [disabled]="!habilidadSeleccionadaId"
+                  (click)="agregarHabilidadSeleccionada()"
                 >
                   Agregar
                 </button>
@@ -689,29 +679,26 @@
               </div>
 
               <small class="field-help">
-                Escribe una habilidad y presiona
-                Enter o Agregar.
-                Ejemplos: JavaScript, React, Git.
+                Selecciona habilidades del catálogo institucional para asociarlas a la oferta.
               </small>
 
-              <!-- HABILIDADES AGREGADAS -->
               <div class="tags-list">
 
                 @for (
-                  habilidad of habilidades;
-                  track habilidad
+                  hab of habilidadesSeleccionadas;
+                  track hab.idHabilidad
                 ) {
 
                   <span class="skill-tag">
 
-                    {{ habilidad }}
+                    {{ hab.nombreHabilidad }}
 
                     <button
                       type="button"
                       [attr.aria-label]="
-                        'Quitar ' + habilidad
+                        'Quitar ' + hab.nombreHabilidad
                       "
-                      (click)="quitarHabilidad(habilidad)"
+                      (click)="quitarHabilidad(hab.idHabilidad)"
                     >
                       ×
                     </button>
@@ -872,51 +859,21 @@
 
           }
 
-          <!-- BORRADOR DISPONIBLE -->
-          @if (borradorLocal) {
-
-            <div class="draft-available">
-
-              <span aria-hidden="true">📄</span>
-
-              <div>
-                <strong>
-                  Borrador temporal disponible
-                </strong>
-
-                <p>
-                  Puedes recuperar los datos
-                  guardados durante esta visita.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                (click)="restaurarBorrador()"
-              >
-                Restaurar
-              </button>
-
-            </div>
-
-          }
-
           <!-- ACCIONES -->
           <div class="form-actions">
 
-            <button
-              type="button"
+            <a
+              routerLink="/mis-ofertas-empresa"
               class="btn-secondary"
-              (click)="guardarBorrador()"
             >
-              Guardar borrador
-            </button>
+              Cancelar
+            </a>
 
             <button
               type="submit"
               class="btn-primary"
             >
-              Revisar antes de enviar
+              Revisar antes de publicar
             </button>
 
           </div>
@@ -948,7 +905,6 @@
                 Indica la modalidad correctamente.
               </li>
 
-              <!-- NUEVO: CONSEJO SALARIAL -->
               <li>
                 Especifica el rango salarial cuando
                 sea posible.
@@ -965,12 +921,7 @@
             </span>
 
             <p>
-              La primera oferta de una empresa,
-              las ofertas reportadas y las ofertas
-              sin rango salarial requieren revisión
-              institucional. La comprobación definitiva
-              se realizará cuando se conecte el sistema
-              con la API.
+              La primera oferta de una empresa, las ofertas reportadas y las ofertas sin rango salarial pasan a revisión administrativa antes de publicarse.
             </p>
 
           </div>
@@ -1027,7 +978,7 @@
           <h3>{{ tituloOferta }}</h3>
 
           <p>
-            Soluciones SV
+            {{ nombreEmpresaVisible }}
             ·
             {{ ubicacionOferta }}
             ·
@@ -1052,7 +1003,6 @@
             <strong>{{ nombreModalidad }}</strong>
           </div>
 
-          <!-- NUEVO: MOSTRAR RANGO SALARIAL -->
           <div>
             <span>Rango salarial</span>
             <strong>{{ rangoSalarial }}</strong>
@@ -1070,7 +1020,6 @@
 
         </div>
 
-        <!-- NUEVO: AVISO DE REVISIÓN ADMINISTRATIVA -->
         @if (requiereRevisionPorSalario) {
 
           <div class="preview-warning">
@@ -1078,12 +1027,8 @@
             <span aria-hidden="true">⚠️</span>
 
             <p>
-              <strong>Requiere revisión administrativa.</strong>
-
-              Esta oferta no incluye un rango salarial.
-              Cuando se integre la API, deberá quedar
-              en revisión hasta que el Administrador
-              de la Escuela la apruebe.
+              <strong>Revisión administrativa.</strong>
+              Esta oferta no incluye un rango salarial y quedará en revisión hasta que el Administrador de la Escuela la apruebe.
             </p>
 
           </div>
@@ -1104,18 +1049,22 @@
 
           <h3>Habilidades requeridas</h3>
 
-          <div class="tags-list">
+          @if (habilidadesSeleccionadas.length > 0) {
+            <div class="tags-list">
 
-            @for (
-              habilidad of habilidades;
-              track habilidad
-            ) {
-              <span class="skill-tag">
-                {{ habilidad }}
-              </span>
-            }
+              @for (
+                hab of habilidadesSeleccionadas;
+                track hab.idHabilidad
+              ) {
+                <span class="skill-tag">
+                  {{ hab.nombreHabilidad }}
+                </span>
+              }
 
-          </div>
+            </div>
+          } @else {
+            <p>Sin habilidades seleccionadas.</p>
+          }
 
         </div>
 
@@ -1141,22 +1090,10 @@
           } @else {
 
             <p>
-              Sin clasificación adicional.
+              {{ nombreContrato }}
             </p>
 
           }
-
-        </div>
-
-        <div class="preview-warning">
-
-          <span aria-hidden="true">ℹ️</span>
-
-          <p>
-            Esta vista es una demostración.
-            Confirmar los datos no enviará
-            ni publicará la oferta.
-          </p>
 
         </div>
 
@@ -1165,6 +1102,7 @@
           <button
             type="button"
             class="btn-secondary"
+            [disabled]="publicando"
             (click)="cerrarVistaPrevia()"
           >
             Volver a editar
@@ -1173,9 +1111,10 @@
           <button
             type="button"
             class="btn-primary"
-            (click)="confirmarDatosDePrueba()"
+            [disabled]="publicando"
+            (click)="confirmarPublicacion()"
           >
-            Confirmar datos de prueba
+            {{ publicando ? 'Publicando...' : 'Confirmar y publicar' }}
           </button>
 
         </div>
@@ -1220,50 +1159,17 @@
         </div>
 
         <p class="security-description">
-          Configuración de la cuenta empresarial.
-          La información actual es de demostración.
+          Sesión iniciada como <strong>{{ nombreEmpresaVisible }} · Empresa</strong>.
         </p>
 
         <div class="security-row">
-          <span>Empresa</span>
-          <strong>Soluciones SV</strong>
+          <span>Correo de acceso</span>
+          <strong>{{ correoEmpresa || 'No disponible' }}</strong>
         </div>
 
         <div class="security-row">
           <span>Tipo de cuenta</span>
           <strong>Empresa</strong>
-        </div>
-
-        <div class="security-option">
-
-          <strong>🔑 Cambiar contraseña</strong>
-
-          <p>
-            Pendiente de integrar con la
-            autenticación de la API.
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>✉️ Verificación de correo</strong>
-
-          <p>
-            Pendiente de conexión con el servidor.
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>🛡️ Protección de sesión</strong>
-
-          <p>
-            Se habilitará cuando exista
-            autenticación real.
-          </p>
-
         </div>
 
         <button
