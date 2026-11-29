@@ -1,7 +1,8 @@
-
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Graduado, RegistroGraduadoDto } from '../../models/graduado.model';
+import { GraduadosService } from '../../services/graduados.service';
 
 @Component({
   selector: 'app-registro-graduado',
@@ -10,71 +11,104 @@ import { RouterLink } from '@angular/router';
   styleUrl: './registro-graduado.css'
 })
 export class RegistroGraduado {
+  private graduadosService = inject(GraduadosService);
+  private cdr = inject(ChangeDetectorRef);
 
-  // Datos del formulario de demostración.
-  nombreCompleto = '';
-  carnet = '';
+  readonly estadosAcademicos = ['Graduado', 'Egresado'];
+  readonly estadosLaborales = [
+    'Empleado en TI',
+    'Fuera de TI',
+    'Emprendedor',
+    'Buscando empleo',
+    'Estudiando'
+  ];
+
+  // Campos del contrato RegistroGraduadoDto.
+  nombres = '';
+  apellidos = '';
   correo = '';
   contrasena = '';
-  terminos = false;
+  telefono = '';
+  anioGraduacion: number | null = null;
+  estadoAcademico = 'Graduado';
+  estadoLaboral = 'Buscando empleo';
+  areaTrabajo = '';
+  ubicacion = '';
+  portafolioEnlace = '';
+  consentimiento = false;
 
-  // Estado local del formulario.
-  datosRevisados = false;
+  // Estado de la petición y respuesta.
+  cargando = false;
+  registroCompletado = false;
+  graduadoRegistrado: Graduado | null = null;
   errorGeneral = '';
 
-  prepararRegistro(formulario: NgForm): void {
-
+  registrarGraduado(formulario: NgForm): void {
     this.errorGeneral = '';
-
-    // Mostrar las validaciones incluso si
-    // el usuario intenta continuar sin llenar los campos.
     formulario.control.markAllAsTouched();
 
-    if (formulario.invalid) {
+    if (formulario.invalid || this.cargando) {
       return;
     }
 
-    // Normalizar los valores ingresados.
-    const nombre = this.nombreCompleto
-      .trim()
-      .replace(/\s+/g, ' ');
+    const nombresLimpios = this.nombres.trim().replace(/\s+/g, ' ');
+    const apellidosLimpios = this.apellidos.trim().replace(/\s+/g, ' ');
+    const correoLimpio = this.correo.trim().toLowerCase();
+    const telefonoLimpio = this.telefono.trim();
+    const areaLimpia = this.areaTrabajo.trim().replace(/\s+/g, ' ');
+    const ubicacionLimpia = this.ubicacion.trim().replace(/\s+/g, ' ');
+    const portafolioLimpio = this.portafolioEnlace.trim();
+    const anioNumerico = Number(this.anioGraduacion);
 
-    const carnetNormalizado = this.carnet
-      .trim()
-      .toUpperCase();
-
-    const correoNormalizado = this.correo
-      .trim()
-      .toLowerCase();
-
-    // Evitar nombres formados por espacios.
-    if (nombre.length < 3) {
-      this.errorGeneral =
-        'Ingresa un nombre completo válido.';
+    if (nombresLimpios.length < 2 || apellidosLimpios.length < 2) {
+      this.errorGeneral = 'Ingresa tus nombres y apellidos completos.';
       return;
     }
 
-    // Validación provisional del formato de carnet
-    // mostrado en el formulario: 2 letras y 5 dígitos.
-    if (!/^[A-Z]{2}[0-9]{5}$/.test(carnetNormalizado)) {
-      this.errorGeneral =
-        'El carnet debe contener 2 letras y 5 números.';
+    if (
+      !/^[+\d\s()-]+$/.test(telefonoLimpio) ||
+      telefonoLimpio.replace(/\D/g, '').length < 8
+    ) {
+      this.errorGeneral = 'Ingresa un número de teléfono válido (mínimo 8 dígitos).';
       return;
     }
 
-    this.nombreCompleto = nombre;
-    this.carnet = carnetNormalizado;
-    this.correo = correoNormalizado;
+    if (!Number.isInteger(anioNumerico) || anioNumerico < 1980 || anioNumerico > 2030) {
+      this.errorGeneral = 'Ingresa un año de graduación válido.';
+      return;
+    }
 
-    // DEMOSTRACIÓN:
-    // No se crea ninguna cuenta.
-    // No se envían datos a la API.
-    // No se guarda la contraseña.
-    this.datosRevisados = true;
-  }
+    const payload: RegistroGraduadoDto = {
+      nombres: nombresLimpios,
+      apellidos: apellidosLimpios,
+      correo: correoLimpio,
+      contrasena: this.contrasena,
+      telefono: telefonoLimpio,
+      anioGraduacion: anioNumerico,
+      estadoAcademico: this.estadoAcademico,
+      estadoLaboral: this.estadoLaboral,
+      areaTrabajo: areaLimpia,
+      ubicacion: ubicacionLimpia,
+      consentimiento: this.consentimiento,
+      portafolioEnlace: portafolioLimpio ? portafolioLimpio : null
+    };
 
-  volverAEditar(): void {
-    this.datosRevisados = false;
-    this.errorGeneral = '';
+    this.cargando = true;
+
+    this.graduadosService.registrar(payload).subscribe({
+      next: (graduado) => {
+        this.cargando = false;
+        this.graduadoRegistrado = graduado;
+        this.registroCompletado = true;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje ||
+          'No se pudo completar el registro. Verifica tus datos e inténtalo de nuevo.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }
