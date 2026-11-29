@@ -49,6 +49,11 @@ export class PanelGeneral implements OnInit {
 
   correoAdmin = '';
 
+  get esAdministradorPrincipal(): boolean {
+    return this.authService.sesion()?.usuario
+      .esAdministradorPrincipal === true;
+  }
+
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;

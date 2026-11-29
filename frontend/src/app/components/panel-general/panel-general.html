@@ -71,6 +71,19 @@
           <span>Carga masiva</span>
         </a>
 
+        @if (esAdministradorPrincipal) {
+
+          <a
+            routerLink="/administradores"
+            class="nav-item"
+            (click)="cerrarMenu()"
+          >
+            <span class="nav-icon">🔒</span>
+            <span>Administradores</span>
+          </a>
+
+        }
+
       </nav>
     </div>
 

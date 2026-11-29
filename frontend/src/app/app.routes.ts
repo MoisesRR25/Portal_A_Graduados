@@ -20,7 +20,15 @@ import { authGuard } from './guards/auth.guard';
 
 import { ActivacionGraduado } from './components/activacion-graduado/activacion-graduado';
 
+import { Administradores } from './components/administradores/administradores';
+
 export const routes: Routes = [
+  {
+    path: 'administradores',
+    component: Administradores,
+    canActivate: [authGuard],
+    data: { roles: ['Administrador de la Escuela'] }
+  },
   { path: 'activacion-graduado', component: ActivacionGraduado },
   { path: '', component: Inicio },
   { path: 'bolsa-trabajo', component: BolsaTrabajo },
