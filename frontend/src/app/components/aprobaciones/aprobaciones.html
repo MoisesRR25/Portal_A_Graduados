@@ -453,7 +453,9 @@
                       solicitarAccion(solicitud, 'Aprobar')
                     "
                   >
-                    ✓ Aprobar
+                    {{ solicitud.requiereActivacion
+  ? 'Generar activación'
+  : '✓ Aprobar' }}
                   </button>
 
                 }
@@ -664,7 +666,9 @@
                 solicitarAccion(solicitud, 'Aprobar')
               "
             >
-              ✓ Aprobar
+              {{ solicitud.requiereActivacion
+  ? 'Generar activación'
+  : '✓ Aprobar' }}
             </button>
 
           }
@@ -706,7 +710,9 @@
           <h2 id="titulo-confirmacion">
 
             @if (accionActual === 'Aprobar') {
-              ✓ Confirmar aprobación
+              {{ solicitud.requiereActivacion
+                ? 'Activación del graduado'
+                : '✓ Confirmar aprobación' }}
             } @else {
               ✕ Confirmar rechazo
             }
@@ -728,7 +734,9 @@
 
           @if (accionActual === 'Aprobar') {
 
-            ¿Confirmas aprobar esta solicitud en el servidor?
+            {{ solicitud.requiereActivacion
+  ? 'Verifica la identidad antes de generar el código.'
+  : '¿Confirmas aprobar esta solicitud en el servidor?' }}
 
           } @else {
 
@@ -749,6 +757,74 @@
           </strong>
 
         </div>
+
+        @if (solicitud.requiereActivacion &&
+             accionActual === 'Aprobar') {
+
+          @if (!codigoActivacion) {
+
+            <div class="rejection-form">
+
+              <label>
+                <input
+                  type="checkbox"
+                  name="identidadVerificada"
+                  [(ngModel)]="identidadVerificada"
+                  [disabled]="enviandoAccion"
+                />
+
+                He comprobado la identidad del graduado.
+              </label>
+
+              <p>
+                El código será válido durante 24 horas
+                y deberá entregarse de forma privada.
+              </p>
+
+            </div>
+
+          } @else {
+
+            <div class="rejection-form">
+
+              <h3>Código generado correctamente</h3>
+
+              <p>
+                Correo: {{ codigoActivacion.correo }}
+              </p>
+
+              <label for="codigoGenerado">
+                Código de activación
+              </label>
+
+              <textarea
+                id="codigoGenerado"
+                rows="2"
+                readonly
+                [value]="codigoActivacion.codigo"
+              ></textarea>
+
+              <p>
+                Validez: {{ codigoActivacion.horasValidez }}
+                horas.
+              </p>
+
+              <p>
+                El perfil permanecerá pendiente hasta que
+                el graduado complete su activación.
+              </p>
+
+            </div>
+
+          }
+
+        }
+
+        @if (accionActual === 'Aprobar' && errorMotivo) {
+          <p class="field-error" role="alert">
+            {{ errorMotivo }}
+          </p>
+        }
 
         @if (accionActual === 'Rechazar') {
 
@@ -812,10 +888,16 @@
             <button
               type="button"
               class="btn-approve"
-              [disabled]="enviandoAccion"
+              [disabled]="enviandoAccion || !!codigoActivacion || (solicitud.requiereActivacion && !identidadVerificada)"
               (click)="confirmarAccion()"
             >
-              {{ enviandoAccion ? 'Guardando...' : '✓ Confirmar aprobación' }}
+              {{ enviandoAccion
+  ? 'Guardando...'
+  : codigoActivacion
+    ? 'Código generado'
+    : solicitud.requiereActivacion
+      ? 'Generar código'
+      : '✓ Confirmar aprobación' }}
             </button>
 
           } @else {

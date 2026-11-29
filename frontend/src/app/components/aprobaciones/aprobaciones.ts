@@ -21,6 +21,7 @@ interface SolicitudAprobacion {
   fecha: string;
   estado: PestanaAprobacion;
   motivoRechazo: string;
+  requiereActivacion?: boolean;
 }
 
 @Component({
@@ -56,6 +57,14 @@ export class Aprobaciones implements OnInit {
   accionActual: AccionSolicitud | null = null;
 
   motivoRechazo = '';
+
+  identidadVerificada = false;
+
+  codigoActivacion: {
+    correo: string;
+    codigo: string;
+    horasValidez: number;
+  } | null = null;
   errorMotivo = '';
   mensajeResultado = '';
 
@@ -263,6 +272,7 @@ export class Aprobaciones implements OnInit {
 
       return {
         clave: `Graduado-${id}`,
+        requiereActivacion: obj['consentimiento'] === false,
         id,
         tipo: 'Graduado',
         titulo: nombre,
@@ -379,6 +389,8 @@ export class Aprobaciones implements OnInit {
       return;
     }
 
+    this.identidadVerificada = false;
+    this.codigoActivacion = null;
     this.solicitudAccion = solicitud;
     this.accionActual = accion;
     this.motivoRechazo = '';
@@ -390,6 +402,12 @@ export class Aprobaciones implements OnInit {
   }
 
   cancelarAccion(): void {
+    if (this.enviandoAccion &&
+        this.solicitudAccion?.requiereActivacion &&
+        this.accionActual === 'Aprobar') return;
+
+    this.identidadVerificada = false;
+    this.codigoActivacion = null;
     this.solicitudAccion = null;
     this.accionActual = null;
     this.motivoRechazo = '';
@@ -448,6 +466,40 @@ export class Aprobaciones implements OnInit {
     }
 
     if (solicitud.tipo === 'Graduado') {
+
+      if (solicitud.requiereActivacion && aprobada) {
+
+        if (this.codigoActivacion) return;
+
+        if (!this.identidadVerificada) {
+          this.errorMotivo =
+            'Debes verificar primero la identidad del graduado.';
+          return;
+        }
+
+        this.enviandoAccion = true;
+        this.errorMotivo = '';
+
+        this.http.post<{
+          correo: string;
+          codigo: string;
+          horasValidez: number;
+        }>(
+          `${API_URL}/activacion/emitir/${solicitud.id}`,
+          {
+            identidadVerificada: true
+          }
+        ).subscribe({
+          next: respuesta => {
+            this.codigoActivacion = respuesta;
+            this.enviandoAccion = false;
+            this.cdr.markForCheck();
+          },
+          error: e => this.manejarErrorAccion(e)
+        });
+
+        return;
+      }
       this.enviandoAccion = true;
       this.http
         .put(`${API_URL}/graduados/${solicitud.id}/verificacion`, {

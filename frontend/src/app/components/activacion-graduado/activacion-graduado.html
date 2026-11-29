@@ -1,0 +1,230 @@
+<div class="auth-layout">
+
+  <div class="auth-sidebar">
+
+    <div class="sidebar-top">
+      <div class="brand-box">
+
+        <span class="ues-badge">
+          <img
+            src="/ues.png"
+            alt="Universidad de El Salvador"
+            width="50"
+            height="50"
+          >
+        </span>
+
+        <div>
+          <strong>Portal de Graduados</strong>
+          <small>Ingeniería de Sistemas Informáticos</small>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="sidebar-content">
+
+      <span class="sub-title">
+        COMUNIDAD PROFESIONAL UES
+      </span>
+
+      <h1>Activa tu perfil profesional.</h1>
+
+      <p>
+        Completa la activación de tu perfil registrado
+        por la Escuela y accede a las oportunidades
+        laborales del portal.
+      </p>
+
+    </div>
+
+  </div>
+
+  <div class="auth-main">
+
+    <div class="auth-form-container">
+
+      <a routerLink="/login" class="back-link">
+        &larr; Volver al inicio de sesión
+      </a>
+
+      <div class="mobile-brand">
+        <img
+          src="/ues.png"
+          alt="Universidad de El Salvador"
+          class="mobile-brand-logo"
+          width="85"
+          height="85"
+        >
+        <strong>Portal de Graduados</strong>
+      </div>
+
+      <div class="form-header">
+        <h2>Activar mi cuenta</h2>
+
+        <p>
+          Utiliza el código entregado por el
+          administrador de la Escuela.
+        </p>
+      </div>
+
+      @if (completado) {
+
+        <div class="login-info-message" role="status">
+          <div>
+            <h3>Cuenta activada correctamente</h3>
+
+            <p>
+              Ya puedes iniciar sesión con tu correo
+              y tu nueva contraseña.
+            </p>
+          </div>
+        </div>
+
+        <p class="switch-auth">
+          <a routerLink="/login">Iniciar sesión</a>
+        </p>
+
+      } @else {
+
+        <form
+          class="form"
+          #formActivacion="ngForm"
+          (ngSubmit)="activar(formActivacion)"
+        >
+
+          <div class="input-group">
+
+            <label for="correoActivacion">
+              Correo electrónico
+            </label>
+
+            <input
+              id="correoActivacion"
+              name="correo"
+              type="email"
+              class="input-control"
+              [(ngModel)]="correo"
+              autocomplete="username"
+              maxlength="150"
+              email
+              required
+            >
+
+          </div>
+
+          <div class="input-group">
+
+            <label for="codigoActivacion">
+              Código de activación
+            </label>
+
+            <input
+              id="codigoActivacion"
+              name="codigo"
+              type="password"
+              class="input-control"
+              [(ngModel)]="codigo"
+              autocomplete="off"
+              minlength="32"
+              maxlength="32"
+              pattern="[A-Fa-f0-9]{32}"
+              required
+            >
+
+          </div>
+
+          <div class="input-group">
+
+            <label for="nuevaContrasena">
+              Nueva contraseña
+            </label>
+
+            <input
+              id="nuevaContrasena"
+              name="contrasena"
+              type="password"
+              class="input-control"
+              [(ngModel)]="contrasena"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="100"
+              required
+            >
+
+          </div>
+
+          <div class="input-group">
+
+            <label for="confirmacionContrasena">
+              Confirmar contraseña
+            </label>
+
+            <input
+              id="confirmacionContrasena"
+              name="confirmacion"
+              type="password"
+              class="input-control"
+              [(ngModel)]="confirmarContrasena"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="100"
+              required
+            >
+
+          </div>
+
+          <div class="input-group">
+
+            <label>
+              <input
+                type="checkbox"
+                name="veracidad"
+                [(ngModel)]="declaracionVeracidad"
+                required
+              >
+
+              Declaro que la información de mi
+              perfil profesional es verdadera.
+            </label>
+
+            <label>
+              <input
+                type="checkbox"
+                name="consentimiento"
+                [(ngModel)]="consentimiento"
+                required
+              >
+
+              Acepto el tratamiento de mis datos para
+              el seguimiento de graduados y la
+              vinculación laboral.
+            </label>
+
+          </div>
+
+          @if (error) {
+            <p class="field-error" role="alert">
+              {{ error }}
+            </p>
+          }
+
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="cargando"
+          >
+            {{ cargando
+              ? 'Activando cuenta...'
+              : 'Activar mi cuenta' }}
+          </button>
+
+        </form>
+
+      }
+
+    </div>
+
+  </div>
+
+</div>

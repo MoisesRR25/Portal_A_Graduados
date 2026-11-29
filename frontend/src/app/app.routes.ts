@@ -18,7 +18,10 @@ import { Aprobaciones } from './components/aprobaciones/aprobaciones';
 import { CargaMasiva } from './components/carga-masiva/carga-masiva';
 import { authGuard } from './guards/auth.guard';
 
+import { ActivacionGraduado } from './components/activacion-graduado/activacion-graduado';
+
 export const routes: Routes = [
+  { path: 'activacion-graduado', component: ActivacionGraduado },
   { path: '', component: Inicio },
   { path: 'bolsa-trabajo', component: BolsaTrabajo },
   { path: 'login', component: Login },
