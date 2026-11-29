@@ -131,6 +131,24 @@ namespace PortalGraduados.Api.Controllers
         // Usuario y empresa en una transacción.
         // ==========================================
 
+        [AllowAnonymous]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
+        [HttpPost("solicitud")]
+        public async Task<ActionResult<EmpresaDto>> SolicitarRegistro(
+            [FromBody] SolicitudEmpresaDto dto)
+        {
+            if (!dto.AceptaTerminos)
+            {
+                return BadRequest(new
+                {
+                    mensaje = "Debes aceptar los términos de uso."
+                });
+            }
+
+            return await Registrar(dto);
+        }
+
+
         [Authorize(Roles = Administrador)]
         [HttpPost]
         public async Task<ActionResult<EmpresaDto>> Registrar(

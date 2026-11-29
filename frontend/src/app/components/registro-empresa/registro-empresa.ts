@@ -1,3 +1,4 @@
+
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -15,7 +16,8 @@ export class RegistroEmpresa {
   private readonly cdr = inject(ChangeDetectorRef);
 
   nombreEmpresa = '';
-  nit = '';
+  razonSocial = '';
+  telefonoContacto = '';
   correo = '';
   contrasena = '';
   terminos = false;
@@ -26,66 +28,79 @@ export class RegistroEmpresa {
 
   registrarEmpresa(formulario: NgForm): void {
     this.errorGeneral = '';
+    formulario.control.markAllAsTouched();
 
-    if (this.enviando) {
+    if (this.enviando || formulario.invalid) {
       return;
     }
 
-    if (formulario.invalid) {
-      formulario.control.markAllAsTouched();
+    if (!this.terminos) {
+      this.errorGeneral = 'Debes aceptar los términos de uso.';
       return;
     }
 
-    const nombreNormalizado = this.nombreEmpresa.trim();
-    const nitNormalizado = this.nit.trim();
-    const correoNormalizado = this.correo.trim().toLowerCase();
+    const nombre = this.nombreEmpresa.trim();
+    const razon = this.razonSocial.trim();
+    const telefono = this.telefonoContacto.trim();
+    const correo = this.correo.trim().toLowerCase();
 
-    if (!nombreNormalizado) {
-      this.errorGeneral = 'Ingresa el nombre de la empresa.';
+    if (nombre.length < 2 || razon.length < 2) {
+      this.errorGeneral = 'Ingresa el nombre y la razón social.';
       return;
     }
 
-    this.nombreEmpresa = nombreNormalizado;
-    this.nit = nitNormalizado;
-    this.correo = correoNormalizado;
+    if (
+      !/^[+\d\s()-]+$/.test(telefono) ||
+      telefono.replace(/\D/g, '').length < 8
+    ) {
+      this.errorGeneral = 'Ingresa un teléfono válido.';
+      return;
+    }
+
+    this.nombreEmpresa = nombre;
+    this.correo = correo;
     this.enviando = true;
-    this.cdr.markForCheck();
 
-    this.http
-      .post(`${API_URL}/empresas`, {
-        nombreComercial: nombreNormalizado,
-        razonSocial: nombreNormalizado,
-        nit: nitNormalizado,
-        correo: correoNormalizado,
-        contrasena: this.contrasena,
-        aceptaTerminos: this.terminos
-      })
-      .subscribe({
-        next: () => {
-          this.enviando = false;
-          this.solicitudPreparada = true;
-          this.contrasena = '';
-          this.cdr.markForCheck();
-        },
-        error: (e: unknown) => {
-          const errObj = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
-          const errBody = (errObj['error'] && typeof errObj['error'] === 'object'
-            ? errObj['error']
-            : {}) as Record<string, unknown>;
+    this.http.post(`${API_URL}/empresas/solicitud`, {
+      nombreComercial: nombre,
+      razonSocial: razon,
+      telefonoContacto: telefono,
+      correo,
+      contrasena: this.contrasena,
+      aceptaTerminos: this.terminos
+    }).subscribe({
+      next: () => {
+        this.enviando = false;
+        this.solicitudPreparada = true;
+        this.contrasena = '';
+        this.cdr.markForCheck();
+      },
+      error: e => {
+        this.enviando = false;
 
-          this.enviando = false;
-          this.errorGeneral =
-            typeof errBody['mensaje'] === 'string'
-              ? errBody['mensaje']
-              : typeof errBody['message'] === 'string'
-                ? errBody['message']
-                : 'No se pudo registrar la empresa en el servidor.';
-          this.cdr.markForCheck();
-        }
-      });
+        const errores = e.error?.errors;
+
+        this.errorGeneral =
+          e.error?.mensaje ||
+          (errores
+            ? Object.values(errores).flat().join(' ')
+            : '') ||
+          (e.status === 429
+            ? 'Demasiadas solicitudes. Intenta más tarde.'
+            : 'No se pudo registrar la empresa.');
+
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   volverAEditar(): void {
+    this.nombreEmpresa = '';
+    this.razonSocial = '';
+    this.telefonoContacto = '';
+    this.correo = '';
+    this.contrasena = '';
+    this.terminos = false;
     this.solicitudPreparada = false;
     this.errorGeneral = '';
   }

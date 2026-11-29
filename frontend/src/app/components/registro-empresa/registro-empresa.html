@@ -164,46 +164,44 @@
 
           </div>
 
-          <!-- NIT DE LA EMPRESA -->
-          <div class="input-group">
+          <!-- RAZON SOCIAL -->
+<div class="input-group">
+  <label for="empresa-razon-social">
+    Razón social
+  </label>
+  <input
+    id="empresa-razon-social"
+    name="razonSocial"
+    type="text"
+    class="input-control"
+    placeholder="Ej. Soluciones SV, S.A. de C.V."
+    [(ngModel)]="razonSocial"
+    minlength="2"
+    maxlength="250"
+    [disabled]="enviando"
+    required
+  >
+</div>
 
-            <label for="registro-empresa-nit">
-              NIT de la empresa
-            </label>
-
-            <input
-              id="registro-empresa-nit"
-              name="nit"
-              type="text"
-              placeholder="0000-000000-000-0"
-              class="input-control"
-              inputmode="numeric"
-              autocomplete="off"
-              [(ngModel)]="nit"
-              #nitControl="ngModel"
-              pattern="([0-9]{4}-[0-9]{6}-[0-9]{3}-[0-9]|[0-9]{14})"
-              maxlength="17"
-              [disabled]="enviando"
-              required
-            >
-
-            <small class="field-help">
-              Escribe los 14 dígitos del NIT,
-              con o sin guiones.
-            </small>
-
-            @if (
-              nitControl.invalid &&
-              nitControl.touched
-            ) {
-              <small class="field-error">
-                Ingresa un NIT con el formato indicado.
-              </small>
-            }
-
-          </div>
-
-          <!-- CORREO ELECTRÓNICO -->
+<!-- TELEFONO -->
+<div class="input-group">
+  <label for="empresa-telefono">
+    Teléfono de contacto
+  </label>
+  <input
+    id="empresa-telefono"
+    name="telefonoContacto"
+    type="tel"
+    class="input-control"
+    placeholder="Ej. 22220000"
+    [(ngModel)]="telefonoContacto"
+    minlength="8"
+    maxlength="20"
+    [disabled]="enviando"
+    required
+  >
+</div>
+<!-- CORREO ELECTRÓNICO -->
           <div class="input-group">
 
             <label for="registro-empresa-correo">
@@ -219,7 +217,7 @@
               autocomplete="email"
               [(ngModel)]="correo"
               #correoControl="ngModel"
-              maxlength="254"
+              maxlength="150"
               email
               [disabled]="enviando"
               required
@@ -253,7 +251,7 @@
               [(ngModel)]="contrasena"
               #contrasenaControl="ngModel"
               minlength="8"
-              maxlength="128"
+              maxlength="100"
               [disabled]="enviando"
               required
             >
