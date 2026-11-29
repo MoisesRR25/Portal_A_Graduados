@@ -318,15 +318,8 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
-            empresa.EstadoAprobacion = dto.Aprobada!.Value;
-
-            // Activar o desactivar también el usuario.
-
-            empresa.Usuario.EstadoCuenta =
-                empresa.EstadoAprobacion;
-
-            // Ambos cambios quedan en una misma transacción.
-            await _context.SaveChangesAsync();
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"CALL public.sp_aprobar_empresa({id}, {dto.Aprobada!.Value})");
 
             var respuesta = await _context.Empresas
                 .AsNoTracking()

@@ -163,15 +163,19 @@ namespace PortalGraduados.Api.Controllers
             if (!idUsuario.HasValue)
                 return Unauthorized();
 
-            var actualizadas =
-                await _context.Notificaciones
-                    .Where(n =>
-                        n.IdUsuario == idUsuario.Value &&
-                        !n.Leida)
-                    .ExecuteUpdateAsync(setters =>
-                        setters.SetProperty(
-                            n => n.Leida,
-                            true));
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync(
+                    System.Data.IsolationLevel.RepeatableRead);
+
+            var actualizadas = await _context.Notificaciones
+                .CountAsync(n =>
+                    n.IdUsuario == idUsuario.Value &&
+                    !n.Leida);
+
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"CALL public.sp_marcar_notificaciones_leidas({idUsuario.Value})");
+
+            await transaccion.CommitAsync();
 
             return Ok(new
             {

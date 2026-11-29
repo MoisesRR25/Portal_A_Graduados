@@ -153,10 +153,10 @@
             class="notification-icon"
             (click)="alternarNotificaciones()"
             [attr.aria-expanded]="notificacionesAbiertas"
-            aria-label="Notificaciones"
+            [attr.aria-label]="'Notificaciones (' + totalNoLeidas + ' sin leer)'"
             aria-controls="panel-notificaciones-empresa"
           >
-            🔔
+            🔔{{ totalNoLeidas > 0 ? ' ' + totalNoLeidas : '' }}
           </button>
 
           @if (notificacionesAbiertas) {
@@ -169,7 +169,9 @@
             >
 
               <div class="notifications-header">
-                <h3>Notificaciones</h3>
+                <h3>
+                  Notificaciones ({{ totalNoLeidas }})
+                </h3>
 
                 <button
                   type="button"
@@ -181,21 +183,89 @@
                 </button>
               </div>
 
-              <div class="notifications-empty">
-
-                <span class="notifications-empty-icon">
-                  🔔
-                </span>
-
-                <strong>
-                  Avisos de postulaciones y aprobación
-                </strong>
-
-                <p>
-                  Revisa las postulaciones recibidas en cada oferta desde la sección «Candidatos».
+              @if (errorNotificaciones) {
+                <p role="alert">
+                  {{ errorNotificaciones }}
                 </p>
+              }
 
-              </div>
+              @if (cargandoNotificaciones) {
+
+                <div class="notifications-empty">
+                  <p>Cargando notificaciones...</p>
+                </div>
+
+              } @else {
+
+                @if (totalNoLeidas > 0) {
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    (click)="marcarTodasLeidas()"
+                    [disabled]="procesandoNotificacion"
+                  >
+                    Marcar todas como leidas
+                  </button>
+                }
+
+                @if (notificaciones.length === 0) {
+
+                  <div class="notifications-empty">
+
+                    <span class="notifications-empty-icon">
+                      🔔
+                    </span>
+
+                    <strong>Sin notificaciones recientes</strong>
+
+                    <p>
+                      Aqui apareceran las nuevas postulaciones
+                      y los avisos de tus ofertas.
+                    </p>
+
+                  </div>
+
+                } @else {
+
+                  @for (noti of notificaciones;
+                        track noti.idNotificacion) {
+
+                    <div class="security-option">
+
+                      <div>
+                        <h3>
+                          {{ noti.leida ? '' : '● ' }}
+                          {{ noti.tipo || 'Notificacion' }}
+                        </h3>
+
+                        <p>{{ noti.mensaje }}</p>
+
+                        @if (!noti.leida) {
+
+                          <button
+                            type="button"
+                            class="view-all-link"
+                            (click)="seleccionarNotificacion(noti)"
+                            [disabled]="procesandoNotificacion"
+                          >
+                            Marcar como leida
+                          </button>
+
+                        } @else {
+
+                          <small>Leida</small>
+
+                        }
+
+                      </div>
+
+                    </div>
+
+                  }
+
+                }
+
+              }
 
             </div>
 

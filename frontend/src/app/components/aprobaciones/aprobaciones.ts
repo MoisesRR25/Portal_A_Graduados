@@ -437,8 +437,8 @@ export class Aprobaciones implements OnInit {
       this.enviandoAccion = true;
       this.http
         .put(`${API_URL}/ofertas/${solicitud.id}/revision`, {
-          estado: aprobada ? 'Aprobada' : 'Rechazada',
-          motivoRechazo: aprobada ? null : motivo
+          aprobada: aprobada,
+          motivo: aprobada ? null : motivo
         })
         .subscribe({
           next: () => this.finalizarAccion(solicitud, accion, motivo),
