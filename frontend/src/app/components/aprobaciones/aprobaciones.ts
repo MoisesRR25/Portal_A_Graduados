@@ -123,13 +123,36 @@ export class Aprobaciones implements OnInit {
     });
   }
 
-  private mapearEmpresas(raw: unknown): SolicitudAprobacion[] {
-    if (!Array.isArray(raw)) {
-      return [];
+  private extraerArreglo(raw: unknown, claves: string[]): unknown[] {
+    if (Array.isArray(raw)) {
+      return raw;
     }
-    return raw.map((item, idx) => {
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      for (const clave of claves) {
+        if (Array.isArray(obj[clave])) {
+          return obj[clave] as unknown[];
+        }
+      }
+    }
+    return [];
+  }
+
+  private resolverId(obj: Record<string, unknown>, candidatos: string[], fallback: number): number {
+    for (const campo of candidatos) {
+      const val = Number(obj[campo]);
+      if (Number.isFinite(val) && val > 0) {
+        return val;
+      }
+    }
+    return fallback;
+  }
+
+  private mapearEmpresas(raw: unknown): SolicitudAprobacion[] {
+    const items = this.extraerArreglo(raw, ['data', 'empresas', 'items', 'resultados']);
+    return items.map((item, idx) => {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      const id = Number(obj['idEmpresa'] ?? obj['id'] ?? idx + 1);
+      const id = this.resolverId(obj, ['idEmpresa', 'id'], idx + 1);
       const nombre = String(
         obj['nombreComercial'] ?? obj['razonSocial'] ?? obj['nombre'] ?? `Empresa #${id}`
       );
@@ -150,12 +173,10 @@ export class Aprobaciones implements OnInit {
   }
 
   private mapearOfertas(raw: unknown): SolicitudAprobacion[] {
-    if (!Array.isArray(raw)) {
-      return [];
-    }
-    return raw.map((item, idx) => {
+    const items = this.extraerArreglo(raw, ['data', 'ofertas', 'items', 'resultados']);
+    return items.map((item, idx) => {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      const id = Number(obj['idOferta'] ?? obj['id'] ?? idx + 1);
+      const id = this.resolverId(obj, ['idOferta', 'id'], idx + 1);
       const cargo = String(obj['cargo'] ?? obj['titulo'] ?? `Oferta #${id}`);
       const empresa = String(
         obj['nombreEmpresa'] ?? obj['empresa'] ?? obj['modalidad'] ?? 'Empresa'
@@ -176,14 +197,14 @@ export class Aprobaciones implements OnInit {
   }
 
   private mapearGraduados(raw: unknown): SolicitudAprobacion[] {
-    if (!Array.isArray(raw)) {
-      return [];
-    }
-    return raw.map((item, idx) => {
+    const items = this.extraerArreglo(raw, ['data', 'graduados', 'items', 'resultados']);
+    return items.map((item, idx) => {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      const id = Number(obj['idGraduado'] ?? obj['id'] ?? idx + 1);
+      const id = this.resolverId(obj, ['idGraduado', 'id'], idx + 1);
       const nombreCompuesto = `${String(obj['nombres'] ?? '')} ${String(obj['apellidos'] ?? '')}`.trim();
-      const nombre = String(obj['nombre'] ?? nombreCompuesto ?? `Graduado #${id}`);
+      const nombre = String(
+        obj['nombre'] ?? obj['nombreCompleto'] ?? (nombreCompuesto || `Graduado #${id}`)
+      );
       const correo = String(obj['correo'] ?? obj['carnet'] ?? 'Sin verificación');
       const fecha = String(obj['fechaRegistro'] ?? obj['fechaCreacion'] ?? 'Pendiente');
 
@@ -201,12 +222,10 @@ export class Aprobaciones implements OnInit {
   }
 
   private mapearReportes(raw: unknown): SolicitudAprobacion[] {
-    if (!Array.isArray(raw)) {
-      return [];
-    }
-    return raw.map((item, idx) => {
+    const items = this.extraerArreglo(raw, ['data', 'reportes', 'items', 'resultados']);
+    return items.map((item, idx) => {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      const id = Number(obj['idReporte'] ?? obj['id'] ?? idx + 1);
+      const id = this.resolverId(obj, ['idReporte', 'id'], idx + 1);
       const motivo = String(obj['motivo'] ?? obj['tipoReporte'] ?? `Reporte #${id}`);
       const detalle = String(obj['descripcion'] ?? obj['referencia'] ?? 'Pendiente de revisión');
       const fecha = String(obj['fechaReporte'] ?? obj['fechaCreacion'] ?? 'Pendiente');

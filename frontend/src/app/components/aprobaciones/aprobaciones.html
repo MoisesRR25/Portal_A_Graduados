@@ -406,6 +406,17 @@
                   {{ solicitud.fecha }}
                 </p>
 
+                @if (
+                  solicitud.estado === 'Rechazada' &&
+                  solicitud.motivoRechazo
+                ) {
+
+                  <p class="rejection-note">
+                    Motivo: {{ solicitud.motivoRechazo }}
+                  </p>
+
+                }
+
               </div>
 
               <div class="approval-actions">
@@ -591,7 +602,9 @@
           </div>
 
           <div>
-            <span>Referencia</span>
+            <span>
+              {{ solicitud.tipo === 'Graduado' ? 'Correo / Carnet' : 'Referencia' }}
+            </span>
             <strong>
               {{ solicitud.dato }}
             </strong>
