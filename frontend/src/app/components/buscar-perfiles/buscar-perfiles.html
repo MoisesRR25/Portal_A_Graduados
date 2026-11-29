@@ -1,4 +1,3 @@
-
 <div class="portal-shell">
 
   <!-- MENÚ LATERAL DE EMPRESA -->
@@ -100,14 +99,14 @@
         <span>Acceso y seguridad</span>
       </button>
 
-      <a
-        routerLink="/"
-        class="footer-link"
-        (click)="cerrarMenu()"
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
       >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
 
@@ -205,12 +204,11 @@
                 </span>
 
                 <strong>
-                  Sin notificaciones disponibles
+                  Banco de talento activo
                 </strong>
 
                 <p>
-                  Los avisos reales aparecerán
-                  aquí cuando conectemos la API.
+                  Filtra graduados verificados y activos por búsqueda, área, ubicación o habilidad.
                 </p>
 
               </div>
@@ -225,13 +223,13 @@
         <div class="company-chip">
 
           <span class="company-avatar">
-            SV
+            {{ inicialesEmpresa }}
           </span>
 
           <div class="company-meta">
 
             <span class="company-name">
-              Soluciones SV
+              {{ nombreEmpresaVisible }}
             </span>
 
             <span class="company-role">
@@ -264,27 +262,22 @@
 
       </div>
 
-      <!-- AVISO DE DEMOSTRACIÓN -->
-      <div class="demo-notice">
+      @if (errorGeneral) {
 
-        <span aria-hidden="true">
-          ℹ️
-        </span>
+        <div
+          class="demo-notice"
+          role="alert"
+        >
 
-        <p>
+          <span aria-hidden="true">
+            ⚠️
+          </span>
 
-          <strong>Modo demostración.</strong>
+          <p>{{ errorGeneral }}</p>
 
-          Los perfiles y sus ubicaciones son ejemplos.
-          Solo se muestran perfiles activos y los datos
-          permitidos para las empresas.
+        </div>
 
-          Todavía no se consulta información real
-          de graduados desde la API.
-
-        </p>
-
-      </div>
+      }
 
       <!-- BUSCADOR -->
       <form
@@ -313,46 +306,25 @@
 
       </form>
 
-      <!-- ====================================== -->
       <!-- FILTROS PERMITIDOS - RF-10 -->
-      <!-- ====================================== -->
-
       <div class="filters-grid">
 
-        <!-- FILTRO POR ÁREA PROFESIONAL -->
-        <select
-          aria-label="Área profesional"
+        <!-- FILTRO POR ÁREA DE TRABAJO -->
+        <input
+          type="text"
+          aria-label="Área de trabajo"
           name="filtroArea"
           [(ngModel)]="filtroArea"
-        >
+          (ngModelChange)="buscarPerfiles()"
+          placeholder="Área de trabajo (ej. Desarrollo)"
+        />
 
-          <option value="">
-            Todas las áreas
-          </option>
-
-          <option value="desarrollo">
-            Desarrollo de software
-          </option>
-
-          <option value="datos">
-            Datos y analítica
-          </option>
-
-          <option value="qa">
-            Aseguramiento de calidad (QA)
-          </option>
-
-          <option value="infraestructura">
-            Infraestructura y redes
-          </option>
-
-        </select>
-
-        <!-- NUEVO: FILTRO POR UBICACIÓN -->
+        <!-- FILTRO POR UBICACIÓN -->
         <select
           aria-label="Ubicación"
           name="filtroUbicacion"
           [(ngModel)]="filtroUbicacion"
+          (ngModelChange)="buscarPerfiles()"
         >
 
           <option value="">
@@ -372,11 +344,12 @@
 
         </select>
 
-        <!-- NUEVO: FILTRO POR HABILIDAD -->
+        <!-- FILTRO POR HABILIDAD -->
         <select
           aria-label="Habilidad"
           name="filtroHabilidad"
           [(ngModel)]="filtroHabilidad"
+          (ngModelChange)="buscarPerfiles()"
         >
 
           <option value="">
@@ -384,12 +357,12 @@
           </option>
 
           @for (
-            habilidad of habilidadesDisponibles;
-            track habilidad
+            hab of catalogoHabilidades;
+            track hab.idHabilidad
           ) {
 
-            <option [value]="habilidad">
-              {{ habilidad }}
+            <option [value]="hab.nombreHabilidad">
+              {{ hab.nombreHabilidad }}
             </option>
 
           }
@@ -406,13 +379,9 @@
           aria-live="polite"
         >
 
-          {{ perfilesFiltrados.length }}
-
-          de
-
           {{ perfiles.length }}
 
-          perfiles activos de ejemplo
+          perfiles encontrados
 
         </span>
 
@@ -426,131 +395,127 @@
 
       </div>
 
-      <!-- ====================================== -->
       <!-- TARJETAS DE GRADUADOS -->
-      <!-- ====================================== -->
+      @if (cargando) {
 
-      <section class="candidates-grid">
+        <p class="page-subtitle">Buscando perfiles...</p>
 
-        @for (
-          perfil of perfilesFiltrados;
-          track perfil.id
-        ) {
+      } @else {
 
-          <article class="candidate-card">
+        <section class="candidates-grid">
 
-            <div class="card-top">
+          @for (
+            perfil of perfiles;
+            track perfil.nombre + '-' + perfil.ubicacion + '-' + $index
+          ) {
 
-              <span
-                class="avatar-circle"
-                [class.avatar-pink]="perfil.color === 'pink'"
-                [class.avatar-blue]="perfil.color === 'blue'"
-                [class.avatar-purple]="perfil.color === 'purple'"
-                [class.avatar-green]="perfil.color === 'green'"
-              >
-                {{ perfil.iniciales }}
-              </span>
+            <article class="candidate-card">
 
-            </div>
+              <div class="card-top">
 
-            <!-- DATOS PERMITIDOS PARA EMPRESAS -->
-            <div class="candidate-info">
-
-              <!-- NOMBRE -->
-              <h2>
-                {{ perfil.nombre }}
-              </h2>
-
-              <!-- ÁREA PROFESIONAL -->
-              <p class="candidate-role">
-
-                {{ nombreArea(perfil.area) }}
-
-              </p>
-
-              <!-- NUEVO: UBICACIÓN -->
-              <p class="candidate-career">
-
-                📍 {{ perfil.ubicacion }}
-
-              </p>
-
-            </div>
-
-            <!-- HABILIDADES -->
-            <div class="skills-row">
-
-              @for (
-                habilidad of perfil.habilidades;
-                track habilidad
-              ) {
-
-                <span class="skill-pill">
-
-                  {{ habilidad }}
-
+                <span
+                  class="avatar-circle"
+                  [class.avatar-pink]="perfil.color === 'pink'"
+                  [class.avatar-blue]="perfil.color === 'blue'"
+                  [class.avatar-purple]="perfil.color === 'purple'"
+                  [class.avatar-green]="perfil.color === 'green'"
+                >
+                  {{ perfil.iniciales }}
                 </span>
+
+              </div>
+
+              <!-- DATOS PERMITIDOS PARA EMPRESAS -->
+              <div class="candidate-info">
+
+                <h2>
+                  {{ perfil.nombre }}
+                </h2>
+
+                <p class="candidate-role">
+                  {{ perfil.areaTrabajo }}
+                </p>
+
+                <p class="candidate-career">
+                  📍 {{ perfil.ubicacion }}
+                </p>
+
+              </div>
+
+              <!-- HABILIDADES -->
+              @if (perfil.habilidades.length > 0) {
+
+                <div class="skills-row">
+
+                  @for (
+                    habilidad of perfil.habilidades;
+                    track habilidad
+                  ) {
+
+                    <span class="skill-pill">
+
+                      {{ habilidad }}
+
+                    </span>
+
+                  }
+
+                </div>
 
               }
 
-            </div>
+              <div class="card-actions">
 
-            <div class="card-actions">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  (click)="verPerfil(perfil)"
+                >
+                  👁 Ver perfil
+                </button>
+
+              </div>
+
+            </article>
+
+          } @empty {
+
+            <div class="empty-results">
+
+              <span aria-hidden="true">
+                🔍
+              </span>
+
+              <h2>
+                No se encontraron perfiles
+              </h2>
+
+              <p>
+                Prueba con otra búsqueda o cambia
+                los filtros seleccionados.
+              </p>
 
               <button
                 type="button"
-                class="btn-outline"
-                (click)="verPerfil(perfil)"
+                class="btn-primary"
+                (click)="limpiarFiltros()"
               >
-                👁 Ver perfil
+                Mostrar todos
               </button>
 
             </div>
 
-          </article>
+          }
 
-        } @empty {
+        </section>
 
-          <!-- NO HAY RESULTADOS -->
-          <div class="empty-results">
-
-            <span aria-hidden="true">
-              🔍
-            </span>
-
-            <h2>
-              No se encontraron perfiles
-            </h2>
-
-            <p>
-
-              Prueba con otra búsqueda o cambia
-              los filtros seleccionados.
-
-            </p>
-
-            <button
-              type="button"
-              class="btn-primary"
-              (click)="limpiarFiltros()"
-            >
-              Mostrar todos
-            </button>
-
-          </div>
-
-        }
-
-      </section>
+      }
 
     </main>
 
   </div>
 
-  <!-- ====================================== -->
   <!-- VENTANA DE PERFIL -->
-  <!-- ====================================== -->
-
   @if (perfilSeleccionado; as perfil) {
 
     <div
@@ -611,7 +576,7 @@
             </h3>
 
             <p>
-              {{ nombreArea(perfil.area) }}
+              {{ perfil.areaTrabajo }}
             </p>
 
           </div>
@@ -624,11 +589,11 @@
           <div>
 
             <span>
-              Área profesional
+              Área de trabajo
             </span>
 
             <strong>
-              {{ nombreArea(perfil.area) }}
+              {{ perfil.areaTrabajo }}
             </strong>
 
           </div>
@@ -648,30 +613,34 @@
         </div>
 
         <!-- HABILIDADES -->
-        <div class="profile-section">
+        @if (perfil.habilidades.length > 0) {
 
-          <h3>Habilidades</h3>
+          <div class="profile-section">
 
-          <div class="skills-row">
+            <h3>Habilidades</h3>
 
-            @for (
-              habilidad of perfil.habilidades;
-              track habilidad
-            ) {
+            <div class="skills-row">
 
-              <span class="skill-pill">
+              @for (
+                habilidad of perfil.habilidades;
+                track habilidad
+              ) {
 
-                {{ habilidad }}
+                <span class="skill-pill">
 
-              </span>
+                  {{ habilidad }}
 
-            }
+                </span>
+
+              }
+
+            </div>
 
           </div>
 
-        </div>
+        }
 
-        <!-- NUEVO: PRIVACIDAD DEL GRADUADO -->
+        <!-- PRIVACIDAD DEL GRADUADO -->
         <div class="profile-notice">
 
           <strong>
@@ -680,21 +649,14 @@
 
           <p>
             Las empresas pueden consultar únicamente
-            el nombre, el área profesional,
+            el nombre, el área de trabajo,
             las habilidades y la ubicación.
           </p>
 
           <p>
             El currículum y los datos de contacto
-            solo podrán consultarse cuando el
-            graduado se postule a una oferta
-            de esta empresa.
-          </p>
-
-          <p>
-            Este perfil contiene información
-            de demostración. Los permisos reales
-            se verificarán mediante la API.
+            solo están disponibles para la empresa
+            que recibe la postulación.
           </p>
 
         </div>
@@ -717,10 +679,7 @@
 
   }
 
-  <!-- ====================================== -->
   <!-- ACCESO Y SEGURIDAD -->
-  <!-- ====================================== -->
-
   @if (seguridadAbierta) {
 
     <div
@@ -755,16 +714,15 @@
 
         <p class="security-description">
 
-          Información de demostración
-          de la cuenta empresarial.
+          Sesión iniciada como <strong>{{ nombreEmpresaVisible }} · Empresa</strong>.
 
         </p>
 
         <div class="security-row">
 
-          <span>Empresa</span>
+          <span>Correo de acceso</span>
 
-          <strong>Soluciones SV</strong>
+          <strong>{{ correoEmpresa || 'No disponible' }}</strong>
 
         </div>
 
@@ -773,50 +731,6 @@
           <span>Tipo de cuenta</span>
 
           <strong>Empresa</strong>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-            🔑 Cambiar contraseña
-          </strong>
-
-          <p>
-
-            Pendiente de integrar con la
-            autenticación de la API.
-
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-            ✉️ Verificación de correo
-          </strong>
-
-          <p>
-
-            Pendiente de conexión con el servidor.
-
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-            🛡️ Protección de sesión
-          </strong>
-
-          <p>
-
-            Se habilitará cuando exista
-            autenticación y control de permisos.
-
-          </p>
 
         </div>
 

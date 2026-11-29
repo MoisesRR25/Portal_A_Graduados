@@ -1,33 +1,20 @@
-
-import { Component, HostListener } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import { Habilidad } from '../../models/oferta.model';
+import { API_URL } from '../../services/api.config';
+import { AuthService } from '../../services/auth.service';
 
-type AreaProfesional =
-  | 'desarrollo'
-  | 'datos'
-  | 'qa'
-  | 'infraestructura';
-
-type EstadoActivacion =
-  | 'activo'
-  | 'pendiente'
-  | 'inactivo';
-
-interface PerfilGraduado {
-  id: number;
+export interface PerfilGraduadoBusqueda {
+  idGraduado?: number;
   nombre: string;
-  iniciales: string;
-  color: 'pink' | 'blue' | 'purple' | 'green';
-  area: AreaProfesional;
+  areaTrabajo: string;
   ubicacion: string;
   habilidades: string[];
-}
-
-// Modelo utilizado únicamente para simular
-// los estados de activación.
-interface PerfilDemostracion extends PerfilGraduado {
-  estadoActivacion: EstadoActivacion;
+  iniciales: string;
+  color: 'pink' | 'blue' | 'purple' | 'green';
 }
 
 @Component({
@@ -36,141 +23,30 @@ interface PerfilDemostracion extends PerfilGraduado {
   templateUrl: './buscar-perfiles.html',
   styleUrl: './buscar-perfiles.css'
 })
-export class BuscarPerfiles {
+export class BuscarPerfiles implements OnInit {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // MENÚ Y PANELES
-  // ==========================================
+  correoEmpresa = '';
 
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  // ==========================================
-  // BÚSQUEDA
-  // ==========================================
+  cargando = true;
+  errorGeneral = '';
 
+  // Filtros RF-10: busqueda, areaTrabajo, ubicacion, habilidad
   textoBusqueda = '';
-  busquedaAplicada = '';
-
-  // ==========================================
-  // FILTROS PERMITIDOS - RF-10
-  // ==========================================
-
   filtroArea = '';
   filtroUbicacion = '';
   filtroHabilidad = '';
 
-  // ==========================================
-  // PERFIL SELECCIONADO
-  // ==========================================
-
-  perfilSeleccionado: PerfilGraduado | null = null;
-
-  // ==========================================
-  // PERFILES DE DEMOSTRACIÓN
-  // No proceden de la API ni de PostgreSQL.
-  // ==========================================
-
-  private readonly perfilesDemostracion: PerfilDemostracion[] = [
-    {
-      id: 1,
-      nombre: 'María Fernanda Mejía',
-      iniciales: 'MM',
-      color: 'pink',
-      area: 'desarrollo',
-      ubicacion: 'San Salvador',
-      habilidades: [
-        'React',
-        'Node.js',
-        'PostgreSQL'
-      ],
-      estadoActivacion: 'activo'
-    },
-    {
-      id: 2,
-      nombre: 'José Luis Ramírez',
-      iniciales: 'JL',
-      color: 'blue',
-      area: 'datos',
-      ubicacion: 'San Miguel',
-      habilidades: [
-        'Python',
-        'SQL',
-        'Power BI'
-      ],
-      estadoActivacion: 'activo'
-    },
-    {
-      id: 3,
-      nombre: 'Andrea Vásquez',
-      iniciales: 'AV',
-      color: 'purple',
-      area: 'qa',
-      ubicacion: 'Santa Ana',
-      habilidades: [
-        'Testing',
-        'Cypress',
-        'Jira'
-      ],
-      estadoActivacion: 'activo'
-    },
-    {
-      id: 4,
-      nombre: 'Roberto Castillo',
-      iniciales: 'RC',
-      color: 'green',
-      area: 'infraestructura',
-      ubicacion: 'San Miguel',
-      habilidades: [
-        'Linux',
-        'Redes',
-        'Azure'
-      ],
-      estadoActivacion: 'activo'
-    },
-
-    // NUEVO: perfil ficticio pendiente de activación.
-    // No debe aparecer en las búsquedas de empresas.
-    {
-      id: 5,
-      nombre: 'Graduado de prueba',
-      iniciales: 'GP',
-      color: 'blue',
-      area: 'desarrollo',
-      ubicacion: 'La Unión',
-      habilidades: [
-        'C#',
-        'Angular',
-        'MySQL'
-      ],
-      estadoActivacion: 'pendiente'
-    }
-  ];
-
-  // ==========================================
-  // PERFILES VISIBLES PARA LA EMPRESA
-  // RF-10, RF-13, RF-16 Y RN-06
-  // ==========================================
-
-  readonly perfiles: PerfilGraduado[] =
-    this.perfilesDemostracion
-      .filter(perfil =>
-        perfil.estadoActivacion === 'activo'
-      )
-      .map(perfil => ({
-        id: perfil.id,
-        nombre: perfil.nombre,
-        iniciales: perfil.iniciales,
-        color: perfil.color,
-        area: perfil.area,
-        ubicacion: perfil.ubicacion,
-        habilidades: [...perfil.habilidades]
-      }));
-
-  // ==========================================
-  // UBICACIONES DISPONIBLES
-  // ==========================================
+  perfilSeleccionado: PerfilGraduadoBusqueda | null = null;
+  perfiles: PerfilGraduadoBusqueda[] = [];
+  catalogoHabilidades: Habilidad[] = [];
 
   readonly ubicaciones: string[] = [
     'Ahuachapán',
@@ -189,28 +65,155 @@ export class BuscarPerfiles {
     'La Unión'
   ];
 
-  // ==========================================
-  // HABILIDADES DE PERFILES ACTIVOS
-  // ==========================================
+  private readonly coloresAvatar: Array<'pink' | 'blue' | 'purple' | 'green'> = [
+    'pink',
+    'blue',
+    'purple',
+    'green'
+  ];
 
-  get habilidadesDisponibles(): string[] {
+  ngOnInit(): void {
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idEmpresa) {
+      this.router.navigate(['/login']);
+      return;
+    }
 
-    const habilidades = this.perfiles.flatMap(
-      perfil => perfil.habilidades
-    );
-
-    return [...new Set(habilidades)].sort(
-      (a, b) => a.localeCompare(b, 'es')
-    );
+    this.correoEmpresa = sesion.usuario.correo;
+    this.cargarHabilidadesCatalogo();
+    this.buscarPerfiles();
   }
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  private cargarHabilidadesCatalogo(): void {
+    this.http
+      .get<Habilidad[]>(`${API_URL}/habilidades`)
+      .pipe(catchError(() => of([] as Habilidad[])))
+      .subscribe({
+        next: (lista) => {
+          this.catalogoHabilidades = Array.isArray(lista) ? lista : [];
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  buscarPerfiles(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
+
+    let params = new HttpParams();
+    if (this.textoBusqueda.trim()) {
+      params = params.set('busqueda', this.textoBusqueda.trim());
+    }
+    if (this.filtroArea.trim()) {
+      params = params.set('areaTrabajo', this.filtroArea.trim());
+    }
+    if (this.filtroUbicacion.trim()) {
+      params = params.set('ubicacion', this.filtroUbicacion.trim());
+    }
+    if (this.filtroHabilidad.trim()) {
+      params = params.set('habilidad', this.filtroHabilidad.trim());
+    }
+
+    this.http
+      .get<unknown[]>(`${API_URL}/graduados/buscar`, { params })
+      .subscribe({
+        next: (datos) => {
+          const lista = Array.isArray(datos) ? datos : [];
+          this.perfiles = lista.map((item, idx) => this.mapearPerfil(item, idx));
+          this.cargando = false;
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.cargando = false;
+          this.errorGeneral =
+            e.error?.mensaje || 'No se pudieron buscar los perfiles de graduados.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  private mapearPerfil(raw: unknown, indice: number): PerfilGraduadoBusqueda {
+    const obj = (raw ?? {}) as Record<string, unknown>;
+
+    const nombreCompuesto = `${String(obj['nombres'] ?? '')} ${String(obj['apellidos'] ?? '')}`.trim();
+    const nombre =
+      (typeof obj['nombre'] === 'string' && obj['nombre'].trim()) ||
+      (typeof obj['nombreCompleto'] === 'string' && obj['nombreCompleto'].trim()) ||
+      nombreCompuesto ||
+      'Graduado';
+
+    const partes = nombre.split(/\s+/).filter(Boolean);
+    const iniciales =
+      partes.length >= 2
+        ? (partes[0][0] + partes[partes.length - 1][0]).toUpperCase()
+        : (partes[0]?.slice(0, 2) || 'GR').toUpperCase();
+
+    const areaTrabajo =
+      (typeof obj['areaTrabajo'] === 'string' && obj['areaTrabajo'].trim()) ||
+      (typeof obj['area'] === 'string' && obj['area'].trim()) ||
+      'No especificada';
+
+    const ubicacion =
+      (typeof obj['ubicacion'] === 'string' && obj['ubicacion'].trim()) ||
+      'No especificada';
+
+    const habRaw = obj['habilidades'];
+    const habilidades = Array.isArray(habRaw)
+      ? habRaw
+          .map(h =>
+            typeof h === 'string'
+              ? h.trim()
+              : String((h as Record<string, unknown>)['nombreHabilidad'] ?? '').trim()
+          )
+          .filter(Boolean)
+      : [];
+
+    const idGraduado =
+      typeof obj['idGraduado'] === 'number' ? obj['idGraduado'] : undefined;
+
+    return {
+      idGraduado,
+      nombre,
+      areaTrabajo,
+      ubicacion,
+      habilidades,
+      iniciales,
+      color: this.coloresAvatar[indice % this.coloresAvatar.length]
+    };
+  }
+
+  limpiarFiltros(): void {
+    this.textoBusqueda = '';
+    this.filtroArea = '';
+    this.filtroUbicacion = '';
+    this.filtroHabilidad = '';
+    this.buscarPerfiles();
+  }
+
+  verPerfil(perfil: PerfilGraduadoBusqueda): void {
+    this.perfilSeleccionado = perfil;
+    this.cerrarNotificaciones();
+  }
+
+  cerrarPerfil(): void {
+    this.perfilSeleccionado = null;
+  }
+
+  get nombreEmpresaVisible(): string {
+    const base = this.correoEmpresa.split('@')[0] || 'Empresa';
+    return base.replace(/[._-]+/g, ' ').trim() || 'Empresa';
+  }
+
+  get inicialesEmpresa(): string {
+    const partes = this.nombreEmpresaVisible.split(/\s+/).filter(Boolean);
+    if (partes.length >= 2) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return (partes[0]?.slice(0, 2) || 'EM').toUpperCase();
+  }
 
   alternarMenu(): void {
     this.menuAbierto = !this.menuAbierto;
-
     if (this.menuAbierto) {
       this.cerrarNotificaciones();
     }
@@ -220,26 +223,16 @@ export class BuscarPerfiles {
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
   }
 
-  // ==========================================
-  // ACCESO Y SEGURIDAD
-  // ==========================================
-
   abrirSeguridad(): void {
     this.seguridadAbierta = true;
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarPerfil();
@@ -249,145 +242,14 @@ export class BuscarPerfiles {
     this.seguridadAbierta = false;
   }
 
-  // ==========================================
-  // NORMALIZAR TEXTO
-  // ==========================================
-
-  private normalizarTexto(texto: string): string {
-
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
   }
-
-  // ==========================================
-  // BUSCAR PERFILES
-  // ==========================================
-
-  buscarPerfiles(): void {
-
-    this.busquedaAplicada =
-      this.textoBusqueda.trim();
-  }
-
-  // ==========================================
-  // LIMPIAR FILTROS
-  // ==========================================
-
-  limpiarFiltros(): void {
-
-    this.textoBusqueda = '';
-    this.busquedaAplicada = '';
-
-    this.filtroArea = '';
-    this.filtroUbicacion = '';
-    this.filtroHabilidad = '';
-  }
-
-  // ==========================================
-  // OBTENER PERFILES FILTRADOS
-  // ==========================================
-
-  get perfilesFiltrados(): PerfilGraduado[] {
-
-    const termino = this.normalizarTexto(
-      this.busquedaAplicada
-    );
-
-    return this.perfiles.filter(perfil => {
-
-      // Buscar únicamente en los datos permitidos.
-      const textoPerfil = this.normalizarTexto([
-        perfil.nombre,
-        this.nombreArea(perfil.area),
-        perfil.ubicacion,
-        ...perfil.habilidades
-      ].join(' '));
-
-      // Búsqueda general.
-      const coincideBusqueda =
-        !termino || textoPerfil.includes(termino);
-
-      // Filtro por área profesional.
-      const coincideArea =
-        !this.filtroArea ||
-        perfil.area === this.filtroArea;
-
-      // NUEVO: filtro por ubicación.
-      const coincideUbicacion =
-        !this.filtroUbicacion ||
-        this.normalizarTexto(perfil.ubicacion) ===
-        this.normalizarTexto(this.filtroUbicacion);
-
-      // NUEVO: filtro por habilidad.
-      const coincideHabilidad =
-        !this.filtroHabilidad ||
-        perfil.habilidades.some(habilidad =>
-          this.normalizarTexto(habilidad) ===
-          this.normalizarTexto(this.filtroHabilidad)
-        );
-
-      // Combinar todos los filtros.
-      return (
-        coincideBusqueda &&
-        coincideArea &&
-        coincideUbicacion &&
-        coincideHabilidad
-      );
-    });
-  }
-
-  // ==========================================
-  // ABRIR DETALLE DE PERFIL
-  // ==========================================
-
-  verPerfil(perfil: PerfilGraduado): void {
-
-    // Consultar exclusivamente los perfiles
-    // activos disponibles en esta demostración.
-    const perfilVisible = this.perfiles.find(
-      elemento => elemento.id === perfil.id
-    );
-
-    if (!perfilVisible) {
-      return;
-    }
-
-    this.perfilSeleccionado = perfilVisible;
-
-    this.cerrarNotificaciones();
-  }
-
-  cerrarPerfil(): void {
-
-    this.perfilSeleccionado = null;
-  }
-
-  // ==========================================
-  // NOMBRES DE ÁREAS PROFESIONALES
-  // ==========================================
-
-  nombreArea(area: AreaProfesional): string {
-
-    const areas: Record<AreaProfesional, string> = {
-      desarrollo: 'Desarrollo de software',
-      datos: 'Datos y analítica',
-      qa: 'Aseguramiento de calidad (QA)',
-      infraestructura: 'Infraestructura y redes'
-    };
-
-    return areas[area];
-  }
-
-  // ==========================================
-  // CERRAR CON TECLA ESCAPE
-  // ==========================================
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarSeguridad();
