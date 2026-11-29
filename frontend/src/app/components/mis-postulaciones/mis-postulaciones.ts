@@ -98,9 +98,9 @@ export class MisPostulaciones implements OnInit {
     }
 
     if (this.filtroSeleccionado === 'activas') {
-      filtros['estado'] = 'Pendiente';
+      filtros['grupo'] = 'activas';
     } else if (this.filtroSeleccionado === 'finalizadas') {
-      filtros['estado'] = 'Aceptada';
+      filtros['grupo'] = 'finalizadas';
     }
 
     return filtros;
@@ -238,7 +238,9 @@ export class MisPostulaciones implements OnInit {
   }
 
   get totalFinalizadas(): number {
-    return this.totalAceptadas + this.totalRechazadas;
+    return this.totalAceptadas +
+      this.totalRechazadas +
+      this.postulaciones.filter(p => p.estado === 'Retirada').length;
   }
 
   // Normalizar texto
@@ -328,16 +330,15 @@ export class MisPostulaciones implements OnInit {
         return '¡Felicidades! La empresa aceptó tu candidatura para continuar con el proceso.';
       case 'Rechazada':
         return 'Tu candidatura no continuará en este proceso de selección. El registro permanece en tu historial.';
+      case 'Retirada':
+        return 'Retiraste esta solicitud. El registro se conserva en tu historial.';
       default:
         return 'Estado no disponible.';
     }
   }
 
   puedeRetirar(postulacion: PostulacionVista): boolean {
-    return (
-      postulacion.estado === 'Pendiente' ||
-      postulacion.estado === 'En revision'
-    );
+    return postulacion.estado === 'Pendiente';
   }
 
   // Detalle de postulación
@@ -419,13 +420,15 @@ export class MisPostulaciones implements OnInit {
 
     this.postulacionesService.retirar(objetivo.idPostulacion).subscribe({
       next: () => {
-        this.postulaciones = this.postulaciones.filter(
-          p => p.idPostulacion !== objetivo.idPostulacion
+        this.postulaciones = this.postulaciones.map(p =>
+          p.idPostulacion === objetivo.idPostulacion
+            ? { ...p, estado: 'Retirada' }
+            : p
         );
-        this.totalPostulacionesServidor = Math.max(0, this.totalPostulacionesServidor - 1);
         this.retirando = false;
-        this.mensajeAccion = `Retiraste tu postulación a «${objetivo.puesto}» en ${objetivo.empresa}.`;
+        this.mensajeAccion = `Retiraste tu postulación a «${objetivo.puesto}» en ${objetivo.empresa}. Se conservó en tu historial.`;
         this.cerrarDetalle();
+        this.cargarDatos(1, this.tamano);
         this.cdr.markForCheck();
       },
       error: (e) => {

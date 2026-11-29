@@ -24,6 +24,7 @@ namespace PortalGraduados.Api.Controllers
         private const string EnRevision = "En revision";
         private const string Aceptada = "Aceptada";
         private const string Rechazada = "Rechazada";
+        private const string Retirada = "Retirada";
 
         private const string OfertaPublicada = "Publicada";
 
@@ -44,7 +45,9 @@ namespace PortalGraduados.Api.Controllers
 
             [Aceptada] = Array.Empty<string>(),
 
-            [Rechazada] = Array.Empty<string>()
+            [Rechazada] = Array.Empty<string>(),
+
+            [Retirada] = Array.Empty<string>()
         };
 
         private readonly PortalGraduadosDbContext _context;
@@ -145,6 +148,7 @@ namespace PortalGraduados.Api.Controllers
                 [FromQuery] int? idOferta,
                 [FromQuery] int? idEmpresa,
                 [FromQuery] string? estado,
+                [FromQuery] string? grupo,
                 [FromQuery] int pagina = 1,
                 [FromQuery] int tamano = 20)
         {
@@ -178,6 +182,27 @@ namespace PortalGraduados.Api.Controllers
                 consulta = consulta.Where(p =>
                     p.Oferta.IdEmpresa ==
                         idEmpresa.Value);
+            }
+
+            if (grupo == "activas")
+            {
+                consulta = consulta.Where(p =>
+                    p.Estado == Pendiente ||
+                    p.Estado == EnRevision);
+            }
+            else if (grupo == "finalizadas")
+            {
+                consulta = consulta.Where(p =>
+                    p.Estado == Aceptada ||
+                    p.Estado == Rechazada ||
+                    p.Estado == Retirada);
+            }
+            else if (!string.IsNullOrWhiteSpace(grupo))
+            {
+                return BadRequest(new
+                {
+                    mensaje = "Grupo de postulaciones invalido."
+                });
             }
 
             if (!string.IsNullOrWhiteSpace(estado))
@@ -428,6 +453,16 @@ namespace PortalGraduados.Api.Controllers
             if (!idUsuario.HasValue)
                 return Unauthorized();
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_postulacion AS "Value"
+                FROM public.postulacion
+                WHERE id_postulacion = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var postulacion =
                 await _context.Postulaciones
                     .Include(p => p.Graduado)
@@ -480,6 +515,8 @@ namespace PortalGraduados.Api.Controllers
                 });
 
             await _context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
 
             var respuesta =
                 await _context.Postulaciones
@@ -550,9 +587,21 @@ namespace PortalGraduados.Api.Controllers
             if (!idUsuario.HasValue)
                 return Unauthorized();
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_postulacion AS "Value"
+                FROM public.postulacion
+                WHERE id_postulacion = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var postulacion =
                 await _context.Postulaciones
                     .Include(p => p.Graduado)
+                    .Include(p => p.Oferta)
+                    .ThenInclude(o => o.Empresa)
                     .FirstOrDefaultAsync(p =>
                         p.IdPostulacion == id);
 
@@ -574,9 +623,21 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
-            _context.Postulaciones.Remove(postulacion);
+            postulacion.Estado = Retirada;
+
+            _context.Notificaciones.Add(new Notificacion
+            {
+                IdUsuario = postulacion.Oferta.Empresa.IdUsuario,
+                Tipo = "Postulacion",
+                Mensaje =
+                    $"Un graduado retiro su postulacion a \"{postulacion.Oferta.Cargo}\".",
+                Fecha = Ahora(),
+                Leida = false
+            });
 
             await _context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
 
             return NoContent();
         }

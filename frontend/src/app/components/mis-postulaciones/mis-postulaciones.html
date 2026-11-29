@@ -285,7 +285,7 @@
           </span>
 
           <small>
-            En revisión (página)
+            Activas (página)
           </small>
 
         </div>
@@ -560,7 +560,7 @@
                         postulacion.estado === 'Aceptada'
                       "
                       [class.closed]="
-                        postulacion.estado === 'Rechazada'
+                        postulacion.estado === 'Rechazada' || postulacion.estado === 'Retirada'
                       "
                     >
 
@@ -848,7 +848,7 @@
                   postulacion.estado === 'Aceptada'
                 "
                 [class.closed]="
-                  postulacion.estado === 'Rechazada'
+                  postulacion.estado === 'Rechazada' || postulacion.estado === 'Retirada'
                 "
               >
 
@@ -904,7 +904,7 @@
 
         @if (confirmarRetiro) {
           <p class="text-red" role="alert">
-            ¿Confirmas que deseas retirar esta postulación? Esta acción eliminará tu solicitud de la oferta.
+            ¿Confirmas que deseas retirar esta postulación? La solicitud quedará retirada y se conservará en tu historial.
           </p>
         }
 

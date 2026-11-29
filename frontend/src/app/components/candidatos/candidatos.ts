@@ -79,7 +79,8 @@ export class Candidatos implements OnInit {
     'Pendiente',
     'En revision',
     'Aceptada',
-    'Rechazada'
+    'Rechazada',
+    'Retirada'
   ];
 
   candidatoSeleccionado: CandidatoVista | null = null;

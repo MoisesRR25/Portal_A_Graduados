@@ -1,4 +1,4 @@
-export type EstadoPostulacion = 'Pendiente' | 'En revision' | 'Aceptada' | 'Rechazada';
+export type EstadoPostulacion = 'Pendiente' | 'En revision' | 'Aceptada' | 'Rechazada' | 'Retirada';
 
 export interface CrearPostulacionDto {
   idGraduado: number;

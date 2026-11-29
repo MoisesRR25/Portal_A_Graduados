@@ -457,6 +457,10 @@
 
             </option>
 
+            <option value="Retirada">
+              Retiradas
+            </option>
+
             <option value="Rechazada">
 
               Rechazadas ({{ totalRechazadas }} en página)
@@ -552,7 +556,7 @@
                     candidato.estado === 'Aceptada'
                   "
                   [class.status-rejected]="
-                    candidato.estado === 'Rechazada'
+                    candidato.estado === 'Rechazada' || candidato.estado === 'Retirada'
                   "
                 >
 
@@ -877,7 +881,7 @@
 
             <p class="modal-helper">
 
-              @if (candidato.estado === 'Aceptada' || candidato.estado === 'Rechazada') {
+              @if (candidato.estado === 'Aceptada' || candidato.estado === 'Rechazada' || candidato.estado === 'Retirada') {
                 Este estado es final y no admite nuevas transiciones.
               } @else {
                 Actualiza el estado de la postulación directamente en el servidor.
