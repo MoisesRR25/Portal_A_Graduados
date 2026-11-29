@@ -1,4 +1,3 @@
-
 <div class="dashboard-layout">
 
   <!-- MENÚ LATERAL DEL GRADUADO -->
@@ -87,13 +86,13 @@
           🔒 Acceso y seguridad
         </button>
 
-        <a
-          routerLink="/"
-          class="nav-item text-red"
-          (click)="cerrarMenu()"
+        <button
+          type="button"
+          class="nav-item bolsa-nav-boton text-red"
+          (click)="cerrarSesion()"
         >
           🚪 Cerrar sesión
-        </a>
+        </button>
 
       </nav>
 
@@ -175,8 +174,7 @@
               </div>
 
               <p>
-                No hay notificaciones reales.
-                Estarán disponibles cuando se conecte la API.
+                Revisa tus avisos y actualizaciones de postulaciones desde el resumen principal.
               </p>
 
             </div>
@@ -187,7 +185,7 @@
 
         <div class="user-avatar-name">
 
-          <strong>Carlos Martínez</strong>
+          <strong>{{ nombreVisible }}</strong>
 
           <small>Graduado</small>
 
@@ -215,17 +213,11 @@
 
       </div>
 
-      <!-- AVISO: TODAS LAS ACCIONES SON LOCALES -->
-      <p class="bolsa-aviso-demo">
-
-        <strong>Modo demostración.</strong>
-
-        Las seis ofertas y sus salarios son ejemplos.
-        Los favoritos, las búsquedas y las postulaciones
-        simuladas no se guardan en la base de datos.
-        Los CV seleccionados no se envían al servidor.
-
-      </p>
+      @if (errorGeneral) {
+        <p class="job-loc text-red" role="alert">
+          ⚠️ {{ errorGeneral }}
+        </p>
+      }
 
       @if (mensajeAccion) {
 
@@ -512,31 +504,33 @@
           </div>
 
           <!-- FILTRO POR HABILIDADES -->
-          <div class="filter-group">
+          @if (catalogoHabilidades.length > 0) {
+            <div class="filter-group">
 
-            <span class="filter-label">
-              Habilidades
-            </span>
+              <span class="filter-label">
+                Habilidades
+              </span>
 
-            <div class="filter-tags-grid">
+              <div class="filter-tags-grid">
 
-              @for (habilidad of habilidades; track habilidad) {
+                @for (habilidad of catalogoHabilidades; track habilidad.idHabilidad) {
 
-                <button
-                  type="button"
-                  class="bolsa-habilidad"
-                  [class.seleccionada]="habilidadesSeleccionadas.includes(habilidad)"
-                  [attr.aria-pressed]="habilidadesSeleccionadas.includes(habilidad)"
-                  (click)="alternarHabilidad(habilidad)"
-                >
-                  {{ habilidad }}
-                </button>
+                  <button
+                    type="button"
+                    class="bolsa-habilidad"
+                    [class.seleccionada]="habilidadesSeleccionadas.includes(habilidad.idHabilidad)"
+                    [attr.aria-pressed]="habilidadesSeleccionadas.includes(habilidad.idHabilidad)"
+                    (click)="alternarHabilidad(habilidad.idHabilidad)"
+                  >
+                    {{ habilidad.nombreHabilidad }}
+                  </button>
 
-              }
+                }
+
+              </div>
 
             </div>
-
-          </div>
+          }
 
         </aside>
 
@@ -546,14 +540,15 @@
           <div class="results-meta-row">
 
             <small>
-
-              <strong>
-                {{ ofertasFiltradas.length }}
-              </strong>
-
-              de {{ ofertas.length }}
-              oportunidades de ejemplo
-
+              @if (cargando) {
+                Cargando oportunidades publicadas...
+              } @else {
+                <strong>
+                  {{ ofertasFiltradas.length }}
+                </strong>
+                de {{ ofertas.length }}
+                oportunidades disponibles
+              }
             </small>
 
             <select
@@ -574,161 +569,164 @@
 
           </div>
 
-          <div class="jobs-grid-2">
+          @if (!cargando) {
+            <div class="jobs-grid-2">
 
-            @for (oferta of ofertasFiltradas; track oferta.id) {
+              @for (oferta of ofertasFiltradas; track oferta.idOferta) {
 
-              <article class="job-card-mini">
+                <article class="job-card-mini">
 
-                <div class="job-header">
+                  <div class="job-header">
 
-                  <span [class]="'badge-comp ' + oferta.color">
-                    {{ oferta.iniciales }}
-                  </span>
+                    <span [class]="'badge-comp ' + oferta.color">
+                      {{ oferta.iniciales }}
+                    </span>
 
-                  <div class="bolsa-titulo-oferta">
+                    <div class="bolsa-titulo-oferta">
 
-                    <small>
-                      {{ oferta.empresa }}
-                    </small>
+                      <small>
+                        {{ oferta.nombreEmpresa }}
+                      </small>
 
-                    <h4>
-                      {{ oferta.puesto }}
-                    </h4>
+                      <h4>
+                        {{ oferta.cargo }}
+                      </h4>
+
+                    </div>
+
+                    @if (oferta.compatibilidad !== undefined) {
+
+                      <span class="match-badge">
+                        {{ oferta.compatibilidad }}% compatible
+                      </span>
+
+                    }
+
+                    <button
+                      type="button"
+                      class="favorite-icon"
+                      [class.es-favorita]="esFavorita(oferta.idOferta)"
+                      [attr.aria-label]="esFavorita(oferta.idOferta) ? 'Quitar de favoritos' : 'Agregar a favoritos'"
+                      [attr.aria-pressed]="esFavorita(oferta.idOferta)"
+                      (click)="alternarFavorita(oferta)"
+                    >
+
+                      {{ esFavorita(oferta.idOferta) ? '♥' : '♡' }}
+
+                    </button>
 
                   </div>
 
-                  @if (oferta.compatibilidad !== undefined) {
+                  <div class="job-loc">
 
-                    <span class="match-badge">
-                      {{ oferta.compatibilidad }}% compatible*
+                    📍 {{ oferta.ubicacion }}
+
+                    ·
+
+                    💼 {{ formatearModalidad(oferta.modalidad) }}
+
+                  </div>
+
+                  <!-- RANGO SALARIAL -->
+                  <div class="job-loc">
+
+                    💵 <strong>Salario:</strong>
+
+                    {{ obtenerRangoSalarial(oferta) }}
+
+                  </div>
+
+                  <div class="tags">
+
+                    <span>{{ oferta.clasificacionOportunidad }}</span>
+
+                    @for (hab of oferta.habilidades; track hab.idHabilidad) {
+
+                      <span>
+                        {{ hab.nombreHabilidad }}
+                      </span>
+
+                    }
+
+                  </div>
+
+                  <!-- ESTADO DE LA POSTULACIÓN -->
+                  @if (estaPostulada(oferta.idOferta)) {
+
+                    <p class="bolsa-confirmacion">
+                      ✓ Postulación enviada ({{ obtenerPostulacion(oferta.idOferta)?.estado }})
+                    </p>
+
+                  }
+
+                  <div class="job-footer">
+
+                    <small>
+                      🕒 {{ formatearFecha(oferta.fechaPublicacion) }}
+                    </small>
+
+                    <button
+                      type="button"
+                      class="view-offer bolsa-enlace-boton"
+                      (click)="abrirOferta(oferta)"
+                    >
+                      Ver oferta ›
+                    </button>
+
+                  </div>
+
+                </article>
+
+              } @empty {
+
+                <div class="bolsa-sin-resultados">
+
+                  @if (errorFiltroSalarial) {
+
+                    <span aria-hidden="true">
+                      ⚠️
                     </span>
+
+                    <h3>Rango salarial incorrecto</h3>
+
+                    <p>
+                      {{ errorFiltroSalarial }}
+                    </p>
+
+                  } @else {
+
+                    <span aria-hidden="true">
+                      🔎
+                    </span>
+
+                    <h3>
+                      No encontramos oportunidades con esos filtros
+                    </h3>
+
+                    <p>
+                      Prueba otra búsqueda o limpia los filtros
+                      para ver todas las ofertas publicadas.
+                    </p>
 
                   }
 
                   <button
                     type="button"
-                    class="favorite-icon"
-                    [class.es-favorita]="esFavorita(oferta.id)"
-                    [attr.aria-label]="esFavorita(oferta.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'"
-                    [attr.aria-pressed]="esFavorita(oferta.id)"
-                    (click)="alternarFavorita(oferta)"
+                    class="btn-search-primary"
+                    (click)="limpiarFiltros()"
                   >
-
-                    {{ esFavorita(oferta.id) ? '♥' : '♡' }}
-
+                    Limpiar filtros
                   </button>
 
                 </div>
 
-                <div class="job-loc">
+              }
 
-                  📍 {{ oferta.ubicacion }}
-
-                  ·
-
-                  💼 {{ oferta.modalidad }}
-
-                </div>
-
-                <!-- RANGO SALARIAL -->
-                <div class="job-loc">
-
-                  💵 <strong>Salario:</strong>
-
-                  {{ obtenerRangoSalarial(oferta) }}
-
-                </div>
-
-                <div class="tags">
-
-                  @for (etiqueta of oferta.etiquetas; track etiqueta) {
-
-                    <span>
-                      {{ etiqueta }}
-                    </span>
-
-                  }
-
-                </div>
-
-                <!-- NUEVO: ESTADO DE LA POSTULACIÓN -->
-                @if (estaPostulada(oferta.id)) {
-
-                  <p class="bolsa-confirmacion">
-                    ✓ Postulación simulada
-                  </p>
-
-                }
-
-                <div class="job-footer">
-
-                  <small>
-                    🕒 {{ oferta.publicada }}
-                  </small>
-
-                  <button
-                    type="button"
-                    class="view-offer bolsa-enlace-boton"
-                    (click)="abrirOferta(oferta)"
-                  >
-                    Ver oferta ›
-                  </button>
-
-                </div>
-
-              </article>
-
-            } @empty {
-
-              <div class="bolsa-sin-resultados">
-
-                @if (errorFiltroSalarial) {
-
-                  <span aria-hidden="true">
-                    ⚠️
-                  </span>
-
-                  <h3>Rango salarial incorrecto</h3>
-
-                  <p>
-                    {{ errorFiltroSalarial }}
-                  </p>
-
-                } @else {
-
-                  <span aria-hidden="true">
-                    🔎
-                  </span>
-
-                  <h3>
-                    No encontramos oportunidades con esos filtros
-                  </h3>
-
-                  <p>
-                    Prueba otra búsqueda o limpia los filtros
-                    para ver las seis ofertas de ejemplo.
-                  </p>
-
-                }
-
-                <button
-                  type="button"
-                  class="btn-search-primary"
-                  (click)="limpiarFiltros()"
-                >
-                  Limpiar filtros
-                </button>
-
-              </div>
-
-            }
-
-          </div>
+            </div>
+          }
 
           <p class="bolsa-aclaracion">
-            *La compatibilidad mostrada es ilustrativa;
-            no se calcula con un perfil real.
+            La compatibilidad se calcula según las habilidades registradas en tu perfil profesional.
           </p>
 
         </div>
@@ -767,7 +765,7 @@
             </span>
 
             <h2 id="bolsa-titulo-detalle">
-              {{ oferta.puesto }}
+              {{ oferta.cargo }}
             </h2>
 
           </div>
@@ -786,7 +784,7 @@
         <p class="bolsa-dialog-empresa">
 
           <strong>
-            {{ oferta.empresa }}
+            {{ oferta.nombreEmpresa }}
           </strong>
 
         </p>
@@ -805,62 +803,79 @@
 
           <div>
             <dt>Modalidad</dt>
-            <dd>{{ oferta.modalidad }}</dd>
+            <dd>{{ formatearModalidad(oferta.modalidad) }}</dd>
+          </div>
+
+          <div>
+            <dt>Clasificación</dt>
+            <dd>{{ oferta.clasificacionOportunidad }}</dd>
           </div>
 
           <div>
             <dt>Publicado</dt>
-            <dd>{{ oferta.publicada }}</dd>
+            <dd>{{ formatearFecha(oferta.fechaPublicacion) }}</dd>
           </div>
 
           <div>
+            <dt>Fecha de cierre</dt>
+            <dd>{{ formatearFecha(oferta.fechaCierre) }}</dd>
+          </div>
 
+          <div>
             <dt>Rango salarial</dt>
-
             <dd>
               {{ obtenerRangoSalarial(oferta) }}
             </dd>
-
           </div>
 
         </dl>
 
-        <h3>Etiquetas de la oferta</h3>
+        <h3>Descripción del puesto</h3>
+        <p class="job-loc">
+          {{ oferta.descripcion || oferta.descripcionCorta }}
+        </p>
 
-        <div class="tags bolsa-dialog-etiquetas">
+        @if (oferta.requisitos) {
+          <h3>Requisitos</h3>
+          <p class="job-loc">
+            {{ oferta.requisitos }}
+          </p>
+        }
 
-          @for (etiqueta of oferta.etiquetas; track etiqueta) {
+        @if (oferta.habilidades.length > 0) {
+          <h3>Habilidades requeridas</h3>
 
-            <span>
-              {{ etiqueta }}
-            </span>
+          <div class="tags bolsa-dialog-etiquetas">
 
+            @for (hab of oferta.habilidades; track hab.idHabilidad) {
+
+              <span>
+                {{ hab.nombreHabilidad }}
+              </span>
+
+            }
+
+          </div>
+        }
+
+        <!-- ====================================== -->
+        <!-- POSTULACIÓN CON CV -->
+        <!-- ====================================== -->
+
+        @if (!estaPostulada(oferta.idOferta)) {
+
+          <h3>📄 Currículum vitae para la postulación</h3>
+
+          @if (cvPerfilNombre && !archivoCV) {
+            <p class="bolsa-confirmacion" role="status">
+              ✓ Se usará el CV guardado en tu perfil: <strong>{{ cvPerfilNombre }}</strong>
+            </p>
           }
 
-        </div>
-
-        <div class="bolsa-dialog-aviso">
-
-          Los datos son demostrativos.
-          La descripción completa, los requisitos reales
-          y el envío de solicitudes estarán disponibles
-          cuando se conecte la API.
-
-        </div>
-
-        <!-- ====================================== -->
-        <!-- NUEVO: POSTULACIÓN CON CV - RF-08 -->
-        <!-- ====================================== -->
-
-        @if (!estaPostulada(oferta.id)) {
-
-          <h3>📄 Adjuntar currículum vitae</h3>
-
           <p class="job-loc">
-
-            Adjunta tu CV actualizado para poder
-            postularte a esta oportunidad laboral.
-
+            {{ cvPerfilNombre
+              ? 'Si deseas enviar un CV diferente, adjunta otro archivo PDF:'
+              : 'Adjunta tu CV actualizado en PDF para poder postularte:' }}
           </p>
 
           <!-- SELECCIONAR ARCHIVO -->
@@ -872,7 +887,7 @@
                 class="filter-label"
                 for="bolsa-archivo-cv"
               >
-                Seleccionar CV (obligatorio)
+                {{ cvPerfilNombre ? 'Reemplazar CV (opcional)' : 'Seleccionar CV en PDF (obligatorio)' }}
               </label>
 
               <input
@@ -881,7 +896,7 @@
                 class="filter-select"
                 type="file"
                 accept=".pdf,application/pdf"
-                aria-required="true"
+                [attr.aria-required]="!cvPerfilNombre"
                 [attr.aria-invalid]="!!errorCV"
                 aria-describedby="bolsa-ayuda-cv"
                 (change)="seleccionarCV($event)"
@@ -899,12 +914,12 @@
 
           }
 
-          <!-- ARCHIVO SELECCIONADO CORRECTAMENTE -->
+          <!-- ARCHIVO NUEVO SELECCIONADO -->
           @if (archivoCV; as cv) {
 
             <p class="bolsa-confirmacion" role="status">
 
-              ✓ CV seleccionado correctamente.
+              ✓ Nuevo CV listo para subir y enviar.
 
             </p>
 
@@ -935,7 +950,7 @@
               class="bolsa-boton-secundario"
               (click)="quitarCV()"
             >
-              ✕ Quitar o reemplazar CV
+              ✕ Quitar archivo seleccionado
             </button>
 
           }
@@ -951,21 +966,12 @@
 
           }
 
-          <!-- AVISO DE PRIVACIDAD DE LA DEMOSTRACIÓN -->
-          <p class="bolsa-aclaracion">
-
-            El archivo solo permanece temporalmente
-            en esta pantalla. No será enviado
-            a la empresa ni almacenado en la base de datos.
-
-          </p>
-
         } @else {
 
-          <!-- CONFIRMACIÓN DE POSTULACIÓN -->
+          <!-- CONFIRMACIÓN DE POSTULACIÓN YA REGISTRADA -->
           <p class="bolsa-confirmacion" role="status">
 
-            ✓ Postulación simulada correctamente.
+            ✓ Ya estás postulado a esta oferta.
 
           </p>
 
@@ -973,38 +979,70 @@
 
             <div>
 
-              <dt>Currículum seleccionado</dt>
+              <dt>Estado actual</dt>
 
               <dd>
-                {{ obtenerNombreCVPostulado(oferta.id) }}
+                {{ obtenerPostulacion(oferta.idOferta)?.estado }}
               </dd>
 
             </div>
 
             <div>
 
-              <dt>Estado</dt>
+              <dt>Fecha de postulación</dt>
 
-              <dd>Postulación simulada</dd>
+              <dd>
+                {{ formatearFecha(obtenerPostulacion(oferta.idOferta)?.fechaPostulacion || '') }}
+              </dd>
 
             </div>
 
           </dl>
 
-          <div class="bolsa-dialog-aviso">
-
-            Ya realizaste una postulación de prueba
-            a esta oferta.
-
-            No puedes postularte nuevamente durante
-            esta demostración.
-
-            El documento no se envió al servidor
-            ni aparecerá todavía en «Mis postulaciones».
-
-          </div>
-
         }
+
+        <!-- REPORTAR OFERTA -->
+        <div class="filter-group">
+          <button
+            type="button"
+            class="clear-filters bolsa-enlace-boton"
+            (click)="reporteAbierto = !reporteAbierto"
+          >
+            🚩 {{ reporteAbierto ? 'Cancelar reporte' : 'Reportar esta oferta' }}
+          </button>
+
+          @if (reporteAbierto) {
+            <div class="filter-group">
+              <label class="filter-label" for="bolsa-motivo-reporte">
+                Motivo del reporte (10 a 1,000 caracteres)
+              </label>
+
+              <textarea
+                id="bolsa-motivo-reporte"
+                class="filter-select"
+                rows="3"
+                maxlength="1000"
+                placeholder="Describe por qué consideras que esta oferta incumple las normas del portal..."
+                [(ngModel)]="motivoReporte"
+              ></textarea>
+
+              @if (errorReporte) {
+                <p class="job-loc text-red" role="alert">
+                  ⚠️ {{ errorReporte }}
+                </p>
+              }
+
+              <button
+                type="button"
+                class="bolsa-boton-secundario"
+                [disabled]="enviandoReporte"
+                (click)="enviarReporte()"
+              >
+                {{ enviandoReporte ? 'Enviando reporte...' : 'Enviar reporte' }}
+              </button>
+            </div>
+          }
+        </div>
 
         <!-- ACCIONES DE LA VENTANA -->
         <div class="bolsa-dialog-acciones">
@@ -1015,7 +1053,7 @@
             (click)="alternarFavorita(oferta)"
           >
 
-            {{ esFavorita(oferta.id) ? '♥ Quitar favorito' : '♡ Guardar favorito' }}
+            {{ esFavorita(oferta.idOferta) ? '♥ Quitar favorito' : '♡ Guardar favorito' }}
 
           </button>
 
@@ -1027,15 +1065,18 @@
             Cerrar
           </button>
 
-          <!-- NUEVO: IMPEDIR POSTULACIONES SIN CV -->
           <button
             type="button"
             class="btn-search-primary"
             [disabled]="!puedePostular"
-            (click)="simularPostulacion()"
+            (click)="postularse()"
           >
 
-            {{ estaPostulada(oferta.id) ? 'Postulación simulada' : 'Simular postulación' }}
+            {{ enviandoPostulacion
+              ? 'Enviando postulación...'
+              : estaPostulada(oferta.idOferta)
+                ? 'Postulación enviada'
+                : 'Postularme ahora' }}
 
           </button>
 
@@ -1081,19 +1122,8 @@
         </div>
 
         <p>
-
-          Cuenta de demostración:
-
-          <strong>
-            Carlos Martínez · Graduado
-          </strong>.
-
-        </p>
-
-        <p>
-          El cambio de contraseña, la verificación
-          de correo y las sesiones seguras estarán
-          disponibles cuando se conecte la autenticación real.
+          Sesión activa como <strong>{{ nombreVisible }} · Graduado</strong>.
+          Para cerrar tu sesión de forma segura, utiliza la opción «Cerrar sesión» del menú lateral.
         </p>
 
         <div class="bolsa-dialog-acciones">

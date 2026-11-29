@@ -1,30 +1,24 @@
-
-import { Component, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Graduado } from '../../models/graduado.model';
+import { Habilidad, Oferta } from '../../models/oferta.model';
+import { Postulacion } from '../../models/postulacion.model';
+import { AuthService } from '../../services/auth.service';
+import { CvService } from '../../services/cv.service';
+import { GraduadosService } from '../../services/graduados.service';
+import { OfertasService } from '../../services/ofertas.service';
+import { PostulacionesService } from '../../services/postulaciones.service';
+import { ReportesService } from '../../services/reportes.service';
 
-type Modalidad = 'Presencial' | 'Híbrido' | 'Remoto';
-type Clasificacion = 'Recién graduados' | 'Sin experiencia' | 'Pasantía';
 type OrdenOfertas = 'recientes' | 'compatibilidad';
 
-interface OfertaTrabajo {
-  id: number;
-  empresa: string;
+export interface OfertaVista extends Oferta {
   iniciales: string;
   color: string;
-  puesto: string;
-  area: string;
-  ubicacion: string;
-  modalidad: Modalidad;
-  clasificaciones: Clasificacion[];
-  etiquetas: string[];
-  antiguedadDias: number;
-  publicada: string;
+  habilidades: Habilidad[];
   compatibilidad?: number;
-
-  // Rango salarial opcional.
-  salarioMinimo: number | null;
-  salarioMaximo: number | null;
 }
 
 @Component({
@@ -33,441 +27,388 @@ interface OfertaTrabajo {
   templateUrl: './bolsa-interna.html',
   styleUrl: './bolsa-interna.css'
 })
-export class BolsaInterna {
+export class BolsaInterna implements OnInit {
+  private authService = inject(AuthService);
+  private ofertasService = inject(OfertasService);
+  private graduadosService = inject(GraduadosService);
+  private postulacionesService = inject(PostulacionesService);
+  private cvService = inject(CvService);
+  private reportesService = inject(ReportesService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // ESTADO DE LA INTERFAZ
-  // ==========================================
+  idGraduado = 0;
+  graduado: Graduado | null = null;
+  habilidadesGraduado = new Set<number>();
 
+  // Estado de la interfaz
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  ofertaSeleccionada: OfertaTrabajo | null = null;
+  cargando = true;
+  cargandoDetalle = false;
+  enviandoPostulacion = false;
+  enviandoReporte = false;
 
-  // ==========================================
-  // FILTROS DE BÚSQUEDA
-  // ==========================================
+  ofertaSeleccionada: OfertaVista | null = null;
+  mensajeAccion = '';
+  errorGeneral = '';
 
+  // Filtros de búsqueda
   textoBusqueda = '';
   busquedaAplicada = '';
   areaSeleccionada = '';
   ubicacionSeleccionada = '';
-  modalidadesSeleccionadas: Modalidad[] = [];
-  clasificacionesSeleccionadas: Clasificacion[] = [];
-  habilidadesSeleccionadas: string[] = [];
+  modalidadesSeleccionadas: string[] = [];
+  clasificacionesSeleccionadas: string[] = [];
+  habilidadesSeleccionadas: number[] = [];
   ordenSeleccionado: OrdenOfertas = 'recientes';
 
-  // Filtros salariales.
   salarioMinimoFiltro: number | null = null;
   salarioMaximoFiltro: number | null = null;
 
-  // ==========================================
-  // ACCIONES LOCALES
-  // ==========================================
-
+  // Favoritos locales y postulaciones reales
   favoritos: number[] = [];
-  postulacionesSimuladas: number[] = [];
-  mensajeAccion = '';
+  postulacionesPorOferta = new Map<number, Postulacion>();
 
-  // ==========================================
-  // NUEVO: ARCHIVO CV - RF-08
-  // ==========================================
-
+  // Archivo CV para postulación
   archivoCV: File | null = null;
   errorCV = '';
-
-  // Tamaño máximo permitido: 5 MiB.
   readonly maximoBytesCV = 5 * 1024 * 1024;
 
-  // Solo conserva nombres de archivos en memoria.
-  // No almacena los documentos enviados.
-  cvPostulacionesSimuladas: Record<number, string> = {};
+  // Reporte de oferta
+  reporteAbierto = false;
+  motivoReporte = '';
+  errorReporte = '';
 
-  // ==========================================
-  // OPCIONES DE FILTRADO
-  // ==========================================
+  // Catálogos y datos cargados desde la API
+  ofertas: OfertaVista[] = [];
+  catalogoHabilidades: Habilidad[] = [];
 
-  readonly areas = [
-    'Desarrollo de Software',
-    'Bases de Datos',
-    'QA y Testing',
-    'Soporte Técnico'
-  ];
+  readonly modalidades = ['Presencial', 'Híbrido', 'Remoto'];
 
-  readonly ubicaciones = [
-    'San Salvador',
-    'Antiguo Cuscatlán',
-    'La Libertad',
-    'Soyapango',
-    'Santa Ana',
-    'San Miguel'
-  ];
+  private readonly coloresAvatar = ['as', 'ba', 'el', 'tt', 'ha', 'se'];
 
-  readonly modalidades: Modalidad[] = [
-    'Presencial',
-    'Híbrido',
-    'Remoto'
-  ];
-
-  readonly clasificaciones: Clasificacion[] = [
-    'Recién graduados',
-    'Sin experiencia',
-    'Pasantía'
-  ];
-
-  readonly habilidades = [
-    'React',
-    'Java',
-    'SQL',
-    'Python',
-    'Soporte'
-  ];
-
-  // ==========================================
-  // DATOS DE DEMOSTRACIÓN
-  // Son las seis vacantes del diseño original.
-  // Los salarios también son ficticios.
-  // No proceden de la API.
-  // ==========================================
-
-  readonly ofertas: OfertaTrabajo[] = [
-    {
-      id: 1,
-      empresa: 'Applaudo Studios',
-      iniciales: 'AS',
-      color: 'as',
-      puesto: 'Desarrollador Frontend Jr.',
-      area: 'Desarrollo de Software',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      clasificaciones: [
-        'Recién graduados',
-        'Sin experiencia'
-      ],
-      etiquetas: [
-        'React',
-        'TypeScript',
-        'Sin experiencia'
-      ],
-      antiguedadDias: 2,
-      publicada: 'Hace 2 días',
-      compatibilidad: 87,
-      salarioMinimo: 500,
-      salarioMaximo: 800
-    },
-    {
-      id: 2,
-      empresa: 'Banco Agrícola',
-      iniciales: 'BA',
-      color: 'ba',
-      puesto: 'Analista de Datos',
-      area: 'Bases de Datos',
-      ubicacion: 'Antiguo Cuscatlán',
-      modalidad: 'Presencial',
-      clasificaciones: ['Recién graduados'],
-      etiquetas: ['SQL', 'Power BI', 'Python'],
-      antiguedadDias: 4,
-      publicada: 'Hace 4 días',
-      compatibilidad: 87,
-      salarioMinimo: 700,
-      salarioMaximo: 1000
-    },
-    {
-      id: 3,
-      empresa: 'Elaniin',
-      iniciales: 'EL',
-      color: 'el',
-      puesto: 'QA Tester Trainee',
-      area: 'QA y Testing',
-      ubicacion: 'San Salvador',
-      modalidad: 'Remoto',
-      clasificaciones: ['Pasantía'],
-      etiquetas: ['Testing', 'Pasantía'],
-      antiguedadDias: 7,
-      publicada: 'Hace 1 semana',
-      compatibilidad: 87,
-      salarioMinimo: 250,
-      salarioMaximo: 400
-    },
-    {
-      id: 4,
-      empresa: 'Telefónica Tech',
-      iniciales: 'TT',
-      color: 'tt',
-      puesto: 'Soporte Técnico N1',
-      area: 'Soporte Técnico',
-      ubicacion: 'San Salvador',
-      modalidad: 'Presencial',
-      clasificaciones: ['Recién graduados'],
-      etiquetas: ['Redes', 'Servicio al cliente'],
-      antiguedadDias: 3,
-      publicada: 'Hace 3 días',
-      salarioMinimo: 450,
-      salarioMaximo: 650
-    },
-    {
-      id: 5,
-      empresa: 'Hugo App',
-      iniciales: 'HA',
-      color: 'ha',
-      puesto: 'Backend Developer',
-      area: 'Desarrollo de Software',
-      ubicacion: 'La Libertad',
-      modalidad: 'Híbrido',
-      clasificaciones: ['Recién graduados'],
-      etiquetas: ['Node.js', 'PostgreSQL'],
-      antiguedadDias: 5,
-      publicada: 'Hace 5 días',
-      salarioMinimo: 900,
-      salarioMaximo: 1300
-    },
-    {
-      id: 6,
-      empresa: 'Sertracen',
-      iniciales: 'SE',
-      color: 'se',
-      puesto: 'Pasantía de Desarrollo',
-      area: 'Desarrollo de Software',
-      ubicacion: 'Soyapango',
-      modalidad: 'Presencial',
-      clasificaciones: [
-        'Pasantía',
-        'Sin experiencia'
-      ],
-      etiquetas: ['Pasantía', 'Sin experiencia'],
-      antiguedadDias: 7,
-      publicada: 'Hace 1 semana',
-
-      // Oferta sin salario, supuesta como aprobada
-      // para esta demostración.
-      salarioMinimo: null,
-      salarioMaximo: null
+  ngOnInit(): void {
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idGraduado) {
+      this.router.navigate(['/login']);
+      return;
     }
-  ];
 
-  // ==========================================
-  // NORMALIZAR TEXTO PARA LAS BÚSQUEDAS
-  // ==========================================
+    this.idGraduado = sesion.usuario.idGraduado;
+    this.cargarDatos();
+  }
 
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
+
+    forkJoin({
+      perfil: this.graduadosService
+        .obtener(this.idGraduado)
+        .pipe(catchError(() => of(null))),
+      ofertas: this.ofertasService.listar(),
+      catalogo: this.ofertasService
+        .catalogoHabilidades()
+        .pipe(catchError(() => of([] as Habilidad[]))),
+      postulacionesResp: this.postulacionesService
+        .listar({ idGraduado: this.idGraduado })
+        .pipe(catchError(() => of(null)))
+    })
+      .pipe(
+        switchMap(({ perfil, ofertas, catalogo, postulacionesResp }) => {
+          if (perfil) {
+            this.graduado = perfil.graduado;
+            this.habilidadesGraduado = new Set(
+              (perfil.habilidades ?? []).map(h => h.idHabilidad)
+            );
+          }
+
+          this.catalogoHabilidades = catalogo;
+
+          const mapaPostulaciones = new Map<number, Postulacion>();
+          for (const p of postulacionesResp?.body ?? []) {
+            mapaPostulaciones.set(p.idOferta, p);
+          }
+          this.postulacionesPorOferta = mapaPostulaciones;
+
+          const activas = (ofertas ?? []).filter(
+            o => o.estado === 'Publicada' || o.estado === 'Aprobada'
+          );
+
+          if (activas.length === 0) {
+            return of([] as OfertaVista[]);
+          }
+
+          return forkJoin(
+            activas.map((oferta, indice) =>
+              this.ofertasService.habilidades(oferta.idOferta).pipe(
+                catchError(() => of([] as Habilidad[])),
+                map(habs => this.mapearOfertaVista(oferta, habs, indice))
+              )
+            )
+          );
+        })
+      )
+      .subscribe({
+        next: (ofertasConHabilidades) => {
+          this.ofertas = ofertasConHabilidades;
+          this.cargando = false;
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.cargando = false;
+          this.errorGeneral =
+            e.error?.mensaje || 'No se pudieron cargar las ofertas de trabajo.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  private mapearOfertaVista(
+    oferta: Oferta,
+    habilidades: Habilidad[],
+    indice: number
+  ): OfertaVista {
+    const palabras = oferta.nombreEmpresa.trim().split(/\s+/).filter(Boolean);
+    const iniciales =
+      palabras.length >= 2
+        ? (palabras[0][0] + palabras[1][0]).toUpperCase()
+        : (palabras[0]?.slice(0, 2) || 'EM').toUpperCase();
+
+    let compatibilidad: number | undefined = undefined;
+    if (habilidades.length > 0 && this.habilidadesGraduado.size > 0) {
+      const coincidencias = habilidades.filter(h =>
+        this.habilidadesGraduado.has(h.idHabilidad)
+      ).length;
+      compatibilidad = Math.round((coincidencias / habilidades.length) * 100);
+    }
+
+    return {
+      ...oferta,
+      iniciales,
+      color: this.coloresAvatar[indice % this.coloresAvatar.length],
+      habilidades,
+      compatibilidad
+    };
+  }
+
+  get nombreVisible(): string {
+    if (!this.graduado) return 'Graduado';
+    const primerNombre = this.graduado.nombres.trim().split(/\s+/)[0] || '';
+    const primerApellido = this.graduado.apellidos.trim().split(/\s+/)[0] || '';
+    return `${primerNombre} ${primerApellido}`.trim() || 'Graduado';
+  }
+
+  get cvPerfilNombre(): string {
+    const ruta = this.graduado?.cvAdjunto;
+    if (!ruta) return '';
+    return ruta.split(/[\\/]/).pop() || 'CV_Graduado.pdf';
+  }
+
+  get areas(): string[] {
+    const base = [
+      'Desarrollo de Software',
+      'Bases de Datos',
+      'QA y Testing',
+      'Soporte Técnico'
+    ];
+    const deOfertas = this.ofertas.map(o => o.area).filter(Boolean);
+    return Array.from(new Set([...base, ...deOfertas]));
+  }
+
+  get ubicaciones(): string[] {
+    const base = [
+      'San Salvador',
+      'Antiguo Cuscatlán',
+      'La Libertad',
+      'Soyapango',
+      'Santa Ana',
+      'San Miguel'
+    ];
+    const deOfertas = this.ofertas.map(o => o.ubicacion).filter(Boolean);
+    return Array.from(new Set([...base, ...deOfertas]));
+  }
+
+  get clasificaciones(): string[] {
+    const base = ['Recién graduados', 'Sin experiencia', 'Pasantía'];
+    const deOfertas = this.ofertas
+      .map(o => o.clasificacionOportunidad)
+      .filter(Boolean);
+    return Array.from(new Set([...base, ...deOfertas]));
+  }
+
+  // Normalizar texto para comparaciones
   private normalizar(texto: string): string {
-    return texto.normalize('NFD')
+    return texto
+      .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLocaleLowerCase('es')
       .trim();
   }
 
-  // ==========================================
-  // MOSTRAR RANGO SALARIAL
-  // ==========================================
-
-  obtenerRangoSalarial(oferta: OfertaTrabajo): string {
-
-    if (
-      oferta.salarioMinimo === null ||
-      oferta.salarioMaximo === null
-    ) {
-      return 'No especificado';
-    }
-
-    return '$' + oferta.salarioMinimo.toFixed(2) +
-      ' - $' + oferta.salarioMaximo.toFixed(2);
+  formatearModalidad(modalidad: string): string {
+    return this.normalizar(modalidad) === 'hibrido' ? 'Híbrido' : modalidad;
   }
 
-  // ==========================================
-  // VALIDAR FILTROS SALARIALES
-  // ==========================================
+  formatearFecha(fechaIso: string): string {
+    if (!fechaIso) return 'Reciente';
+    const fecha = new Date(fechaIso);
+    if (Number.isNaN(fecha.getTime())) return fechaIso;
+    return fecha.toLocaleDateString('es-SV', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
 
+  obtenerRangoSalarial(oferta: OfertaVista): string {
+    return oferta.rangoSalarial?.trim() || 'No especificado';
+  }
+
+  // Validar filtros salariales
   get errorFiltroSalarial(): string {
-
-    const minimo = this.salarioMinimoFiltro ?? null;
-    const maximo = this.salarioMaximoFiltro ?? null;
-
-    const valores = [minimo, maximo];
+    const valores = [this.salarioMinimoFiltro ?? null, this.salarioMaximoFiltro ?? null];
 
     for (const valor of valores) {
-
-      if (valor === null) {
-        continue;
-      }
-
+      if (valor === null) continue;
       if (!Number.isFinite(valor) || valor < 0) {
-
         return 'Ingresa salarios válidos, mayores o iguales a cero.';
       }
-
-      if (
-        Math.abs(
-          valor - Math.round(valor * 100) / 100
-        ) > 0.00000001
-      ) {
-
+      if (Math.abs(valor - Math.round(valor * 100) / 100) > 0.00000001) {
         return 'Los salarios deben tener como máximo dos decimales.';
       }
     }
 
     if (
-      minimo !== null &&
-      maximo !== null &&
-      minimo > maximo
+      this.salarioMinimoFiltro !== null &&
+      this.salarioMaximoFiltro !== null &&
+      this.salarioMinimoFiltro > this.salarioMaximoFiltro
     ) {
-
       return 'El salario mínimo no puede superar al máximo.';
     }
 
     return '';
   }
 
-  // ==========================================
-  // COMPROBAR FILTRO SALARIAL
-  // ==========================================
-
-  private coincideSalario(oferta: OfertaTrabajo): boolean {
-
+  private coincideSalario(oferta: OfertaVista): boolean {
     const minimo = this.salarioMinimoFiltro ?? null;
     const maximo = this.salarioMaximoFiltro ?? null;
 
-    // Sin filtro salarial, mostrar todas las ofertas.
     if (minimo === null && maximo === null) {
       return true;
     }
 
-    // Excluir ofertas con salario no especificado
-    // cuando se utiliza el filtro salarial.
-    if (
-      oferta.salarioMinimo === null ||
-      oferta.salarioMaximo === null
-    ) {
+    if (!oferta.rangoSalarial) {
       return false;
     }
 
-    // Comprobar coincidencia entre intervalos.
-    const cumpleMinimo =
-      minimo === null ||
-      oferta.salarioMaximo >= minimo;
+    const coincidencias = oferta.rangoSalarial.match(/\d+(?:[.,]\d+)?/g);
+    if (!coincidencias || coincidencias.length === 0) {
+      return false;
+    }
 
-    const cumpleMaximo =
-      maximo === null ||
-      oferta.salarioMinimo <= maximo;
+    const numeros = coincidencias
+      .map(n => Number(n.replace(',', '.')))
+      .filter(n => Number.isFinite(n));
+
+    if (numeros.length === 0) {
+      return false;
+    }
+
+    const minOferta = numeros[0];
+    const maxOferta = numeros.length >= 2 ? numeros[1] : numeros[0];
+
+    const cumpleMinimo = minimo === null || maxOferta >= minimo;
+    const cumpleMaximo = maximo === null || minOferta <= maximo;
 
     return cumpleMinimo && cumpleMaximo;
   }
 
-  // ==========================================
-  // FILTRAR Y ORDENAR OFERTAS
-  // ==========================================
-
-  get ofertasFiltradas(): OfertaTrabajo[] {
-
+  // Filtrar y ordenar ofertas
+  get ofertasFiltradas(): OfertaVista[] {
     if (this.errorFiltroSalarial) {
       return [];
     }
 
-    const busqueda = this.normalizar(
-      this.busquedaAplicada
-    );
+    const busqueda = this.normalizar(this.busquedaAplicada);
 
-    return this.ofertas.filter(oferta => {
-
-      const contenido = this.normalizar([
-        oferta.puesto,
-        oferta.empresa,
-        oferta.area,
-        oferta.ubicacion,
-        oferta.modalidad,
-        ...oferta.etiquetas
-      ].join(' '));
-
-      const coincideTexto =
-        !busqueda || contenido.includes(busqueda);
-
-      const coincideArea =
-        !this.areaSeleccionada ||
-        oferta.area === this.areaSeleccionada;
-
-      const coincideUbicacion =
-        !this.ubicacionSeleccionada ||
-        oferta.ubicacion === this.ubicacionSeleccionada;
-
-      const coincideModalidad =
-        this.modalidadesSeleccionadas.length === 0 ||
-        this.modalidadesSeleccionadas.includes(
-          oferta.modalidad
+    return this.ofertas
+      .filter(oferta => {
+        const contenido = this.normalizar(
+          [
+            oferta.cargo,
+            oferta.nombreEmpresa,
+            oferta.area,
+            oferta.ubicacion,
+            oferta.modalidad,
+            oferta.descripcionCorta,
+            ...oferta.habilidades.map(h => h.nombreHabilidad)
+          ].join(' ')
         );
 
-      const coincideClasificacion =
-        this.clasificacionesSeleccionadas.length === 0 ||
-        this.clasificacionesSeleccionadas.some(
-          tipo => oferta.clasificaciones.includes(tipo)
+        const coincideTexto = !busqueda || contenido.includes(busqueda);
+
+        const coincideArea =
+          !this.areaSeleccionada ||
+          this.normalizar(oferta.area) === this.normalizar(this.areaSeleccionada);
+
+        const coincideUbicacion =
+          !this.ubicacionSeleccionada ||
+          this.normalizar(oferta.ubicacion) ===
+            this.normalizar(this.ubicacionSeleccionada);
+
+        const coincideModalidad =
+          this.modalidadesSeleccionadas.length === 0 ||
+          this.modalidadesSeleccionadas.some(
+            m => this.normalizar(m) === this.normalizar(oferta.modalidad)
+          );
+
+        const coincideClasificacion =
+          this.clasificacionesSeleccionadas.length === 0 ||
+          this.clasificacionesSeleccionadas.some(
+            c =>
+              this.normalizar(c) ===
+              this.normalizar(oferta.clasificacionOportunidad)
+          );
+
+        const coincideHabilidad =
+          this.habilidadesSeleccionadas.length === 0 ||
+          this.habilidadesSeleccionadas.every(idHab =>
+            oferta.habilidades.some(h => h.idHabilidad === idHab)
+          );
+
+        return (
+          coincideTexto &&
+          coincideArea &&
+          coincideUbicacion &&
+          coincideModalidad &&
+          coincideClasificacion &&
+          coincideHabilidad &&
+          this.coincideSalario(oferta)
         );
-
-      const coincideHabilidad =
-        this.habilidadesSeleccionadas.length === 0 ||
-        this.habilidadesSeleccionadas.some(
-          habilidad => contenido.includes(
-            this.normalizar(habilidad)
-          )
+      })
+      .sort((a, b) => {
+        if (this.ordenSeleccionado === 'compatibilidad') {
+          return (
+            (b.compatibilidad ?? -1) - (a.compatibilidad ?? -1) ||
+            b.idOferta - a.idOferta
+          );
+        }
+        return (
+          Date.parse(b.fechaPublicacion) - Date.parse(a.fechaPublicacion) ||
+          b.idOferta - a.idOferta
         );
-
-      const coincideRangoSalarial =
-        this.coincideSalario(oferta);
-
-      return (
-        coincideTexto &&
-        coincideArea &&
-        coincideUbicacion &&
-        coincideModalidad &&
-        coincideClasificacion &&
-        coincideHabilidad &&
-        coincideRangoSalarial
-      );
-
-    }).sort((a, b) =>
-
-      this.ordenSeleccionado === 'compatibilidad'
-
-        ? (b.compatibilidad ?? -1) -
-          (a.compatibilidad ?? -1) ||
-          a.antiguedadDias - b.antiguedadDias
-
-        : a.antiguedadDias - b.antiguedadDias
-    );
+      });
   }
-
-  // ==========================================
-  // COMPROBAR FILTROS ACTIVOS
-  // ==========================================
-
-  get hayFiltrosActivos(): boolean {
-
-    return Boolean(
-      this.busquedaAplicada ||
-      this.areaSeleccionada ||
-      this.ubicacionSeleccionada ||
-      this.modalidadesSeleccionadas.length ||
-      this.clasificacionesSeleccionadas.length ||
-      this.habilidadesSeleccionadas.length ||
-      this.salarioMinimoFiltro !== null ||
-      this.salarioMaximoFiltro !== null
-    );
-  }
-
-  // ==========================================
-  // BUSCAR OFERTAS
-  // ==========================================
 
   buscar(): void {
-
-    this.busquedaAplicada =
-      this.textoBusqueda.trim();
+    this.busquedaAplicada = this.textoBusqueda.trim();
   }
 
-  // ==========================================
-  // LIMPIAR TODOS LOS FILTROS
-  // ==========================================
-
   limpiarFiltros(): void {
-
     this.textoBusqueda = '';
     this.busquedaAplicada = '';
     this.areaSeleccionada = '';
@@ -476,389 +417,310 @@ export class BolsaInterna {
     this.clasificacionesSeleccionadas = [];
     this.habilidadesSeleccionadas = [];
     this.ordenSeleccionado = 'recientes';
-
     this.salarioMinimoFiltro = null;
     this.salarioMaximoFiltro = null;
   }
 
-  // ==========================================
-  // FILTROS DE MODALIDAD
-  // ==========================================
-
-  alternarModalidad(modalidad: Modalidad): void {
-
-    this.modalidadesSeleccionadas =
-      this.modalidadesSeleccionadas.includes(modalidad)
-
-        ? this.modalidadesSeleccionadas.filter(
-            valor => valor !== modalidad
-          )
-
-        : [...this.modalidadesSeleccionadas, modalidad];
+  alternarModalidad(modalidad: string): void {
+    this.modalidadesSeleccionadas = this.modalidadesSeleccionadas.includes(modalidad)
+      ? this.modalidadesSeleccionadas.filter(v => v !== modalidad)
+      : [...this.modalidadesSeleccionadas, modalidad];
   }
 
-  // ==========================================
-  // FILTROS DE CLASIFICACIÓN
-  // ==========================================
-
-  alternarClasificacion(
-    clasificacion: Clasificacion
-  ): void {
-
-    this.clasificacionesSeleccionadas =
-      this.clasificacionesSeleccionadas.includes(
-        clasificacion
-      )
-
-        ? this.clasificacionesSeleccionadas.filter(
-            valor => valor !== clasificacion
-          )
-
-        : [
-            ...this.clasificacionesSeleccionadas,
-            clasificacion
-          ];
+  alternarClasificacion(clasificacion: string): void {
+    this.clasificacionesSeleccionadas = this.clasificacionesSeleccionadas.includes(
+      clasificacion
+    )
+      ? this.clasificacionesSeleccionadas.filter(v => v !== clasificacion)
+      : [...this.clasificacionesSeleccionadas, clasificacion];
   }
 
-  // ==========================================
-  // FILTROS DE HABILIDADES
-  // ==========================================
-
-  alternarHabilidad(habilidad: string): void {
-
-    this.habilidadesSeleccionadas =
-      this.habilidadesSeleccionadas.includes(habilidad)
-
-        ? this.habilidadesSeleccionadas.filter(
-            valor => valor !== habilidad
-          )
-
-        : [...this.habilidadesSeleccionadas, habilidad];
+  alternarHabilidad(idHabilidad: number): void {
+    this.habilidadesSeleccionadas = this.habilidadesSeleccionadas.includes(
+      idHabilidad
+    )
+      ? this.habilidadesSeleccionadas.filter(id => id !== idHabilidad)
+      : [...this.habilidadesSeleccionadas, idHabilidad];
   }
 
-  // ==========================================
-  // CONTADORES
-  // ==========================================
-
-  contarModalidad(modalidad: Modalidad): number {
-
+  contarModalidad(modalidad: string): number {
     return this.ofertas.filter(
-      oferta => oferta.modalidad === modalidad
+      o => this.normalizar(o.modalidad) === this.normalizar(modalidad)
     ).length;
   }
 
-  contarClasificacion(
-    clasificacion: Clasificacion
-  ): number {
-
+  contarClasificacion(clasificacion: string): number {
     return this.ofertas.filter(
-      oferta => oferta.clasificaciones.includes(
-        clasificacion
-      )
+      o =>
+        this.normalizar(o.clasificacionOportunidad) ===
+        this.normalizar(clasificacion)
     ).length;
   }
 
-  // ==========================================
-  // FAVORITOS
-  // ==========================================
-
-  esFavorita(id: number): boolean {
-
-    return this.favoritos.includes(id);
+  // Favoritos locales
+  esFavorita(idOferta: number): boolean {
+    return this.favoritos.includes(idOferta);
   }
 
-  alternarFavorita(oferta: OfertaTrabajo): void {
-
-    if (this.esFavorita(oferta.id)) {
-
-      this.favoritos = this.favoritos.filter(
-        id => id !== oferta.id
-      );
-
-      this.mensajeAccion =
-        `Quitaste «${oferta.puesto}» de favoritos de esta demostración.`;
-
+  alternarFavorita(oferta: OfertaVista): void {
+    if (this.esFavorita(oferta.idOferta)) {
+      this.favoritos = this.favoritos.filter(id => id !== oferta.idOferta);
+      this.mensajeAccion = `Quitaste «${oferta.cargo}» de tus favoritos.`;
     } else {
-
-      this.favoritos = [
-        ...this.favoritos,
-        oferta.id
-      ];
-
-      this.mensajeAccion =
-        `Guardaste «${oferta.puesto}» como favorito en esta pantalla.`;
+      this.favoritos = [...this.favoritos, oferta.idOferta];
+      this.mensajeAccion = `Guardaste «${oferta.cargo}» como favorita.`;
     }
   }
 
-  // ==========================================
-  // ABRIR Y CERRAR DETALLE DE OFERTA
-  // ==========================================
-
-  abrirOferta(oferta: OfertaTrabajo): void {
-
-    // Limpiar cualquier CV de una oferta anterior.
+  // Detalle de oferta
+  abrirOferta(oferta: OfertaVista): void {
     this.quitarCV();
-
+    this.reporteAbierto = false;
+    this.motivoReporte = '';
+    this.errorReporte = '';
     this.ofertaSeleccionada = oferta;
     this.notificacionesAbiertas = false;
+    this.cargandoDetalle = true;
+
+    this.ofertasService.detalle(oferta.idOferta).subscribe({
+      next: (det) => {
+        this.cargandoDetalle = false;
+        if (this.ofertaSeleccionada?.idOferta === oferta.idOferta) {
+          const indice = this.ofertas.findIndex(o => o.idOferta === oferta.idOferta);
+          const actualizada = this.mapearOfertaVista(
+            det.oferta,
+            det.habilidades ?? oferta.habilidades,
+            indice >= 0 ? indice : 0
+          );
+          this.ofertaSeleccionada = actualizada;
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.cargandoDetalle = false;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   cerrarOferta(): void {
-
     this.ofertaSeleccionada = null;
-
-    // No conservar archivos de una postulación cancelada.
+    this.reporteAbierto = false;
+    this.motivoReporte = '';
+    this.errorReporte = '';
     this.quitarCV();
   }
 
-  // ==========================================
-  // NUEVO: VALIDAR ARCHIVO CV
-  // ==========================================
-
+  // Validación y selección de CV
   private validarCV(archivo: File): string {
-
-    // Comprobar extensión PDF.
-    const extensionValida =
-      archivo.name.toLowerCase().endsWith('.pdf');
-
-    // Comprobar tipo MIME cuando está disponible.
+    const extensionValida = archivo.name.toLowerCase().endsWith('.pdf');
     const tipoValido =
       archivo.type === 'application/pdf' ||
       archivo.type === '' ||
       archivo.type === 'application/octet-stream';
 
     if (!extensionValida || !tipoValido) {
-
       return 'Solo se permiten archivos en formato PDF.';
     }
 
-    // Impedir documentos vacíos.
     if (archivo.size === 0) {
-
       return 'El archivo seleccionado está vacío.';
     }
 
-    // Validar tamaño máximo.
     if (archivo.size > this.maximoBytesCV) {
-
       return 'El CV no puede superar los 5 MB.';
     }
 
     return '';
   }
 
-  // ==========================================
-  // NUEVO: SELECCIONAR ARCHIVO CV
-  // ==========================================
-
   seleccionarCV(evento: Event): void {
-
     this.errorCV = '';
     this.archivoCV = null;
 
-    const input =
-      evento.target as HTMLInputElement;
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0] ?? null;
 
-    const archivo =
-      input.files?.[0] ?? null;
-
-    if (!archivo) {
-      return;
-    }
+    if (!archivo) return;
 
     const error = this.validarCV(archivo);
-
     if (error) {
-
       this.errorCV = error;
-
-      // Permitir volver a seleccionar el archivo.
       input.value = '';
-
       return;
     }
 
-    // El documento permanece únicamente en memoria.
     this.archivoCV = archivo;
   }
 
-  // ==========================================
-  // NUEVO: QUITAR ARCHIVO CV
-  // ==========================================
-
   quitarCV(): void {
-
     this.archivoCV = null;
     this.errorCV = '';
   }
 
-  // ==========================================
-  // NUEVO: MOSTRAR TAMAÑO DEL ARCHIVO
-  // ==========================================
-
   obtenerTamanoCV(bytes: number): string {
-
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-
-    if (bytes < 1024 * 1024) {
-
-      return `${(bytes / 1024).toFixed(2)} KB`;
-    }
-
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
-  // ==========================================
-  // POSTULACIONES SIMULADAS
-  // ==========================================
-
-  estaPostulada(id: number): boolean {
-
-    return this.postulacionesSimuladas.includes(id);
+  // Postulaciones reales
+  estaPostulada(idOferta: number): boolean {
+    return this.postulacionesPorOferta.has(idOferta);
   }
 
-  // Comprobar si puede realizar la postulación.
+  obtenerPostulacion(idOferta: number): Postulacion | undefined {
+    return this.postulacionesPorOferta.get(idOferta);
+  }
+
   get puedePostular(): boolean {
-
-    return (
-      this.ofertaSeleccionada !== null &&
-      !this.estaPostulada(this.ofertaSeleccionada.id) &&
-      this.archivoCV !== null &&
-      !this.errorCV
-    );
+    if (!this.ofertaSeleccionada || this.enviandoPostulacion) return false;
+    if (this.estaPostulada(this.ofertaSeleccionada.idOferta)) return false;
+    if (this.errorCV) return false;
+    return this.archivoCV !== null || Boolean(this.graduado?.cvAdjunto);
   }
 
-  // ==========================================
-  // NUEVO: OBTENER NOMBRE DEL CV POSTULADO
-  // ==========================================
-
-  obtenerNombreCVPostulado(id: number): string {
-
-    return this.cvPostulacionesSimuladas[id] ?? '';
-  }
-
-  // ==========================================
-  // POSTULAR CON CV ADJUNTO - RF-08
-  // ==========================================
-
-  simularPostulacion(): void {
-
-    // Comprobar que exista una oferta seleccionada.
-    if (!this.ofertaSeleccionada) {
-      return;
-    }
-
-    // Evitar postulaciones duplicadas.
-    if (this.estaPostulada(this.ofertaSeleccionada.id)) {
-
-      return;
-    }
-
-    // El CV es obligatorio.
-    if (!this.archivoCV) {
-
-      this.errorCV =
-        'Debes adjuntar tu CV antes de postularte.';
-
-      return;
-    }
-
-    // Validar nuevamente antes de confirmar.
-    const error = this.validarCV(this.archivoCV);
-
-    if (error) {
-
-      this.errorCV = error;
-      return;
-    }
+  postularse(): void {
+    if (!this.ofertaSeleccionada || this.enviandoPostulacion) return;
 
     const oferta = this.ofertaSeleccionada;
-    const nombreCV = this.archivoCV.name;
+    if (this.estaPostulada(oferta.idOferta)) return;
 
-    // Registrar la postulación en memoria.
-    this.postulacionesSimuladas = [
-      ...this.postulacionesSimuladas,
-      oferta.id
-    ];
+    if (!this.archivoCV && !this.graduado?.cvAdjunto) {
+      this.errorCV = 'Debes adjuntar tu CV en PDF antes de postularte.';
+      return;
+    }
 
-    // Guardar únicamente el nombre del CV.
-    this.cvPostulacionesSimuladas = {
-      ...this.cvPostulacionesSimuladas,
-      [oferta.id]: nombreCV
-    };
+    if (this.archivoCV) {
+      const error = this.validarCV(this.archivoCV);
+      if (error) {
+        this.errorCV = error;
+        return;
+      }
+    }
 
-    // Liberar el archivo seleccionado.
-    this.quitarCV();
+    this.enviandoPostulacion = true;
+    this.errorCV = '';
 
-    // Confirmación de la simulación.
-    this.mensajeAccion =
-      `Postulación simulada a «${oferta.puesto}» ` +
-      `con el CV «${nombreCV}». ` +
-      'El documento no se envió al servidor ni ' +
-      'se guardó en PostgreSQL. ' +
-      'No aparecerá todavía en Mis postulaciones.';
+    const flujoPostulacion = this.archivoCV
+      ? this.cvService.subir(this.archivoCV).pipe(
+          switchMap(resp => {
+            if (this.graduado) {
+              this.graduado = {
+                ...this.graduado,
+                cvAdjunto: resp.cvAdjunto
+              };
+            }
+            return this.postulacionesService.crear({
+              idGraduado: this.idGraduado,
+              idOferta: oferta.idOferta,
+              cvEnviado: resp.cvAdjunto
+            });
+          })
+        )
+      : this.postulacionesService.crear({
+          idGraduado: this.idGraduado,
+          idOferta: oferta.idOferta,
+          cvEnviado: this.graduado?.cvAdjunto ?? null
+        });
+
+    flujoPostulacion.subscribe({
+      next: (postulacionCreada) => {
+        const nuevoMapa = new Map(this.postulacionesPorOferta);
+        nuevoMapa.set(oferta.idOferta, postulacionCreada);
+        this.postulacionesPorOferta = nuevoMapa;
+
+        this.enviandoPostulacion = false;
+        this.quitarCV();
+        this.mensajeAccion = `Te postulaste correctamente a «${oferta.cargo}» en ${oferta.nombreEmpresa}.`;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.enviandoPostulacion = false;
+        this.errorCV =
+          e.error?.mensaje ||
+          'No se pudo registrar la postulación. Verifica que tu cuenta esté verificada.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // Reportar oferta
+  enviarReporte(): void {
+    if (!this.ofertaSeleccionada || this.enviandoReporte) return;
+
+    const motivo = this.motivoReporte.trim();
+    if (motivo.length < 10 || motivo.length > 1000) {
+      this.errorReporte =
+        'Escribe un motivo detallado entre 10 y 1,000 caracteres.';
+      return;
+    }
+
+    this.enviandoReporte = true;
+    this.errorReporte = '';
+
+    this.reportesService
+      .crear({
+        idOferta: this.ofertaSeleccionada.idOferta,
+        motivo
+      })
+      .subscribe({
+        next: () => {
+          this.enviandoReporte = false;
+          this.reporteAbierto = false;
+          this.motivoReporte = '';
+          this.mensajeAccion =
+            'Tu reporte fue enviado al administrador de la Escuela para su revisión.';
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.enviandoReporte = false;
+          this.errorReporte =
+            e.error?.mensaje || 'No se pudo enviar el reporte.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   limpiarMensaje(): void {
-
     this.mensajeAccion = '';
   }
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
+  }
 
   alternarMenu(): void {
-
     this.menuAbierto = !this.menuAbierto;
     this.notificacionesAbiertas = false;
   }
 
   cerrarMenu(): void {
-
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
-
     this.notificacionesAbiertas = false;
   }
 
-  // ==========================================
-  // ACCESO Y SEGURIDAD
-  // ==========================================
-
   abrirSeguridad(): void {
-
     this.seguridadAbierta = true;
     this.cerrarMenu();
     this.cerrarNotificaciones();
   }
 
   cerrarSeguridad(): void {
-
     this.seguridadAbierta = false;
   }
 
-  // ==========================================
-  // CERRAR ELEMENTOS CON ESCAPE
-  // ==========================================
-
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarOferta();
