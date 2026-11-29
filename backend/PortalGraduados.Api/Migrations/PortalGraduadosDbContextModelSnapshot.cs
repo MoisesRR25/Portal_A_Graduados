@@ -601,6 +601,12 @@ namespace PortalGraduados.Api.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("correo");
 
+                    b.Property<bool>("EsAdministradorPrincipal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("es_administrador_principal");
+
                     b.Property<bool>("EstadoCuenta")
                         .HasColumnType("boolean")
                         .HasColumnName("estado_cuenta");
@@ -614,9 +620,17 @@ namespace PortalGraduados.Api.Migrations
                     b.HasIndex("Correo")
                         .IsUnique();
 
+                    b.HasIndex("EsAdministradorPrincipal")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usuario_admin_principal")
+                        .HasFilter("es_administrador_principal = true");
+
                     b.HasIndex("IdRol");
 
-                    b.ToTable("usuario", (string)null);
+                    b.ToTable("usuario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_admin_principal_activo", "NOT es_administrador_principal OR estado_cuenta");
+                        });
                 });
 
             modelBuilder.Entity("PortalGraduados.Api.Models.CargaPerfiles", b =>

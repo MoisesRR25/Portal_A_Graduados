@@ -321,7 +321,9 @@ namespace PortalGraduados.Api.Controllers
                 Correo = usuario.Correo,
                 Rol = usuario.Rol.NombreRol,
                 IdGraduado = idGraduado,
-                IdEmpresa = idEmpresa
+                IdEmpresa = idEmpresa,
+                EsAdministradorPrincipal =
+                    usuario.EsAdministradorPrincipal
             };
         }
     }

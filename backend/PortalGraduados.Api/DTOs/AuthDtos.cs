@@ -26,6 +26,8 @@ namespace PortalGraduados.Api.DTOs
         public int? IdGraduado { get; set; }
 
         public int? IdEmpresa { get; set; }
+
+        public bool EsAdministradorPrincipal { get; set; }
     }
 
     public class LoginRespuestaDto

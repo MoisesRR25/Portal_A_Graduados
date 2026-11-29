@@ -49,6 +49,7 @@ namespace PortalGraduados.Api.Controllers
         }
 
         // POST /api/roles
+        [Microsoft.AspNetCore.Authorization.Authorize(Policy = "AdministradorPrincipal")]
         [HttpPost]
         public async Task<ActionResult<RolDto>> Crear([FromBody] RolRequestDto dto)
         {
@@ -70,6 +71,7 @@ namespace PortalGraduados.Api.Controllers
         }
 
         // PUT /api/roles/1
+        [Microsoft.AspNetCore.Authorization.Authorize(Policy = "AdministradorPrincipal")]
         [HttpPut("{id:int}")]
         public async Task<ActionResult<RolDto>> Actualizar(int id, [FromBody] RolRequestDto dto)
         {
@@ -83,6 +85,18 @@ namespace PortalGraduados.Api.Controllers
             if (await _context.Roles.AnyAsync(r => r.NombreRol.ToLower() == nombre.ToLower() && r.IdRol != id))
                 return Conflict(new { mensaje = $"Ya existe otro rol llamado '{nombre}'." });
 
+            if ((rol.NombreRol == "Administrador de la Escuela" ||
+                 rol.NombreRol == "Graduado" ||
+                 rol.NombreRol == "Empresa") &&
+                rol.NombreRol != nombre)
+            {
+                return Conflict(new
+                {
+                    mensaje =
+                        "No se pueden renombrar los roles del sistema."
+                });
+            }
+
             rol.NombreRol = nombre;
             rol.Descripcion = string.IsNullOrWhiteSpace(dto.Descripcion) ? null : dto.Descripcion.Trim();
 
@@ -91,6 +105,7 @@ namespace PortalGraduados.Api.Controllers
         }
 
         // DELETE /api/roles/1
+        [Microsoft.AspNetCore.Authorization.Authorize(Policy = "AdministradorPrincipal")]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Eliminar(int id)
         {

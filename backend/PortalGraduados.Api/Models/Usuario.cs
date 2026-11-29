@@ -13,6 +13,8 @@ namespace PortalGraduados.Api.Models
 
         public bool EstadoCuenta { get; set; }
 
+        public bool EsAdministradorPrincipal { get; set; }
+
         // Relación con la entidad Rol
         public Rol Rol { get; set; } = null!;
     }

@@ -59,7 +59,20 @@ namespace PortalGraduados.Api.Data
             // ========================================
             modelBuilder.Entity<Usuario>(entity =>
             {
-                entity.ToTable("usuario");
+                entity.ToTable("usuario", tabla =>
+                    tabla.HasCheckConstraint(
+                        "ck_admin_principal_activo",
+                        "NOT es_administrador_principal OR estado_cuenta"));
+
+                entity.Property(u => u.EsAdministradorPrincipal)
+                    .HasColumnName("es_administrador_principal")
+                    .HasDefaultValue(false)
+                    .IsRequired();
+
+                entity.HasIndex(u => u.EsAdministradorPrincipal)
+                    .HasDatabaseName("ix_usuario_admin_principal")
+                    .HasFilter("es_administrador_principal = true")
+                    .IsUnique();
 
                 entity.HasKey(u => u.IdUsuario);
 

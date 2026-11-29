@@ -170,6 +170,36 @@ builder.Services.AddAuthorization(options =>
               .RequireRole("Administrador de la Escuela")
     );
 
+    options.AddPolicy("AdministradorPrincipal", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+
+        policy.RequireRole("Administrador de la Escuela");
+
+        policy.RequireAssertion(async context =>
+        {
+            if (context.Resource is not HttpContext http)
+                return false;
+
+            if (!int.TryParse(
+                context.User.FindFirst("sub")?.Value,
+                out int idUsuario))
+            {
+                return false;
+            }
+
+            var db = http.RequestServices
+                .GetRequiredService<PortalGraduadosDbContext>();
+
+            return await db.Usuarios.AnyAsync(u =>
+                u.IdUsuario == idUsuario &&
+                u.EsAdministradorPrincipal &&
+                u.EstadoCuenta &&
+                u.Rol.NombreRol ==
+                    "Administrador de la Escuela");
+        });
+    });
+
     options.AddPolicy("Graduados", policy =>
         policy.RequireAuthenticatedUser()
               .RequireRole("Graduado")
@@ -248,6 +278,34 @@ using (var scope = app.Services.CreateScope())
 
     await db.Database.MigrateAsync();
 
+    if (app.Environment.IsDevelopment())
+    {
+        var correoPrincipal = builder.Configuration[
+            "AdminBootstrap:Email"
+        ]?.Trim().ToLowerInvariant();
+
+        if (!string.IsNullOrWhiteSpace(correoPrincipal) &&
+            !await db.Usuarios.AnyAsync(
+                u => u.EsAdministradorPrincipal))
+        {
+            var existente = await db.Usuarios
+                .SingleOrDefaultAsync(u =>
+                    u.Correo == correoPrincipal &&
+                    u.EstadoCuenta &&
+                    u.Rol.NombreRol ==
+                        "Administrador de la Escuela");
+
+            if (existente is not null)
+            {
+                existente.EsAdministradorPrincipal = true;
+                await db.SaveChangesAsync();
+
+                app.Logger.LogInformation(
+                    "Administrador principal configurado.");
+            }
+        }
+    }
+
     // Crear administrador inicial únicamente
     // durante el desarrollo local.
 
@@ -306,7 +364,8 @@ using (var scope = app.Services.CreateScope())
                 {
                     Correo = correoAdmin,
                     IdRol = rol.IdRol,
-                    EstadoCuenta = true
+                    EstadoCuenta = true,
+                    EsAdministradorPrincipal = true
                 };
 
                 administrador.ContrasenaHash =
