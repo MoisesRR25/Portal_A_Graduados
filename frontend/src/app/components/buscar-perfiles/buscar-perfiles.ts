@@ -1,11 +1,11 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { Habilidad } from '../../models/oferta.model';
-import { API_URL } from '../../services/api.config';
 import { AuthService } from '../../services/auth.service';
+import { FiltrosGraduadosApi, GraduadosService } from '../../services/graduados.service';
+import { OfertasService } from '../../services/ofertas.service';
 
 export interface PerfilGraduadoBusqueda {
   idGraduado?: number;
@@ -24,10 +24,11 @@ export interface PerfilGraduadoBusqueda {
   styleUrl: './buscar-perfiles.css'
 })
 export class BuscarPerfiles implements OnInit {
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly graduadosService = inject(GraduadosService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   correoEmpresa = '';
 
@@ -37,6 +38,11 @@ export class BuscarPerfiles implements OnInit {
 
   cargando = true;
   errorGeneral = '';
+
+  // Paginación y total en servidor
+  pagina = 1;
+  tamano = 20;
+  totalPerfilesServidor = 0;
 
   // Filtros RF-10: busqueda, areaTrabajo, ubicacion, habilidad
   textoBusqueda = '';
@@ -81,55 +87,83 @@ export class BuscarPerfiles implements OnInit {
 
     this.correoEmpresa = sesion.usuario.correo;
     this.cargarHabilidadesCatalogo();
-    this.buscarPerfiles();
+    this.buscarPerfiles(this.pagina, this.tamano);
+  }
+
+  get totalPaginas(): number {
+    return Math.max(1, Math.ceil(this.totalPerfilesServidor / this.tamano));
   }
 
   private cargarHabilidadesCatalogo(): void {
-    this.http
-      .get<Habilidad[]>(`${API_URL}/habilidades`)
-      .pipe(catchError(() => of([] as Habilidad[])))
+    this.ofertasService
+      .catalogoHabilidades(1, 100)
+      .pipe(catchError(() => of(null)))
       .subscribe({
-        next: (lista) => {
-          this.catalogoHabilidades = Array.isArray(lista) ? lista : [];
+        next: (resp) => {
+          this.catalogoHabilidades = Array.isArray(resp?.body) ? resp.body : [];
           this.cdr.markForCheck();
         }
       });
   }
 
-  buscarPerfiles(): void {
+  buscarPerfiles(pagina = 1, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
     this.cargando = true;
     this.errorGeneral = '';
 
-    let params = new HttpParams();
+    const filtros: FiltrosGraduadosApi = {
+      pagina: this.pagina,
+      tamano: this.tamano
+    };
+
     if (this.textoBusqueda.trim()) {
-      params = params.set('busqueda', this.textoBusqueda.trim());
+      filtros['busqueda'] = this.textoBusqueda.trim();
     }
     if (this.filtroArea.trim()) {
-      params = params.set('areaTrabajo', this.filtroArea.trim());
+      filtros['areaTrabajo'] = this.filtroArea.trim();
     }
     if (this.filtroUbicacion.trim()) {
-      params = params.set('ubicacion', this.filtroUbicacion.trim());
+      filtros['ubicacion'] = this.filtroUbicacion.trim();
     }
     if (this.filtroHabilidad.trim()) {
-      params = params.set('habilidad', this.filtroHabilidad.trim());
+      filtros['habilidad'] = this.filtroHabilidad.trim();
     }
 
-    this.http
-      .get<unknown[]>(`${API_URL}/graduados/buscar`, { params })
-      .subscribe({
-        next: (datos) => {
-          const lista = Array.isArray(datos) ? datos : [];
-          this.perfiles = lista.map((item, idx) => this.mapearPerfil(item, idx));
-          this.cargando = false;
-          this.cdr.markForCheck();
-        },
-        error: (e) => {
-          this.cargando = false;
-          this.errorGeneral =
-            e.error?.mensaje || 'No se pudieron buscar los perfiles de graduados.';
-          this.cdr.markForCheck();
-        }
-      });
+    this.graduadosService.buscar(filtros).subscribe({
+      next: (resp) => {
+        const lista = Array.isArray(resp?.body) ? resp.body : [];
+        const headerTotal = Number(resp?.headers.get('X-Total-Count'));
+        this.totalPerfilesServidor =
+          Number.isFinite(headerTotal) && headerTotal >= 0
+            ? headerTotal
+            : lista.length;
+
+        this.perfiles = lista.map((item, idx) => this.mapearPerfil(item, idx));
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje || 'No se pudieron buscar los perfiles de graduados.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  irAPagina(nuevaPagina: number): void {
+    if (nuevaPagina < 1 || nuevaPagina > this.totalPaginas || nuevaPagina === this.pagina) {
+      return;
+    }
+    this.buscarPerfiles(nuevaPagina, this.tamano);
+  }
+
+  cambiarTamano(nuevoTamano: number): void {
+    if (!Number.isFinite(nuevoTamano) || nuevoTamano <= 0 || nuevoTamano === this.tamano) {
+      return;
+    }
+    this.buscarPerfiles(1, nuevoTamano);
   }
 
   private mapearPerfil(raw: unknown, indice: number): PerfilGraduadoBusqueda {
@@ -187,7 +221,7 @@ export class BuscarPerfiles implements OnInit {
     this.filtroArea = '';
     this.filtroUbicacion = '';
     this.filtroHabilidad = '';
-    this.buscarPerfiles();
+    this.buscarPerfiles(1, this.tamano);
   }
 
   verPerfil(perfil: PerfilGraduadoBusqueda): void {

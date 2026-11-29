@@ -733,7 +733,7 @@
                 type="button"
                 class="btn-outline-sm"
                 [disabled]="pagina <= 1"
-                (click)="cargarHistorial(pagina - 1, tamano)"
+                (click)="irAPaginaHistorial(pagina - 1)"
               >
                 Anterior
               </button>
@@ -742,10 +742,24 @@
                 type="button"
                 class="btn-outline-sm"
                 [disabled]="pagina >= totalPaginasHistorial"
-                (click)="cargarHistorial(pagina + 1, tamano)"
+                (click)="irAPaginaHistorial(pagina + 1)"
               >
                 Siguiente
               </button>
+
+              <label for="tamano-pagina-historial">
+                Por página:
+              </label>
+
+              <select
+                id="tamano-pagina-historial"
+                [value]="tamano"
+                (change)="cambiarTamanoHistorial(+$any($event.target).value)"
+              >
+                <option [value]="5">5</option>
+                <option [value]="10">10</option>
+                <option [value]="20">20</option>
+              </select>
 
             </div>
 

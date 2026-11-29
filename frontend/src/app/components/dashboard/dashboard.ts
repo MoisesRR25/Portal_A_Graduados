@@ -25,13 +25,13 @@ export interface OfertaRecomendada extends Oferta {
   styleUrl: './dashboard.css'
 })
 export class Dashboard implements OnInit {
-  private authService = inject(AuthService);
-  private graduadosService = inject(GraduadosService);
-  private postulacionesService = inject(PostulacionesService);
-  private ofertasService = inject(OfertasService);
-  private notificacionesService = inject(NotificacionesService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly graduadosService = inject(GraduadosService);
+  private readonly postulacionesService = inject(PostulacionesService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly notificacionesService = inject(NotificacionesService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idGraduado = 0;
   graduado: Graduado | null = null;
@@ -41,6 +41,7 @@ export class Dashboard implements OnInit {
 
   postulaciones: Postulacion[] = [];
   ofertasRecomendadas: OfertaRecomendada[] = [];
+  totalOfertasServidor = 0;
 
   notificaciones: Notificacion[] = [];
   totalNoLeidas = 0;
@@ -85,9 +86,9 @@ export class Dashboard implements OnInit {
       postulacionesResp: this.postulacionesService
         .listar({ idGraduado: this.idGraduado })
         .pipe(catchError(() => of(null))),
-      ofertas: this.ofertasService
-        .listar()
-        .pipe(catchError(() => of([] as Oferta[]))),
+      ofertasResp: this.ofertasService
+        .listar({ pagina: 1, tamano: 20 })
+        .pipe(catchError(() => of(null))),
       notificacionesResp: this.notificacionesService
         .listar()
         .pipe(catchError(() => of(null))),
@@ -102,7 +103,7 @@ export class Dashboard implements OnInit {
             experiencias,
             proyectos,
             postulacionesResp,
-            ofertas,
+            ofertasResp,
             notificacionesResp,
             noLeidasResp
           }) => {
@@ -111,6 +112,15 @@ export class Dashboard implements OnInit {
             this.experiencias = experiencias;
             this.proyectos = proyectos;
             this.postulaciones = postulacionesResp?.body ?? [];
+
+            const listaOfertas: Oferta[] = Array.isArray(ofertasResp?.body)
+              ? ofertasResp.body
+              : [];
+            const headerTotal = Number(ofertasResp?.headers.get('X-Total-Count'));
+            this.totalOfertasServidor =
+              Number.isFinite(headerTotal) && headerTotal >= 0
+                ? headerTotal
+                : listaOfertas.length;
 
             this.notificaciones = notificacionesResp?.body ?? [];
             const noLeidasApi =
@@ -122,7 +132,7 @@ export class Dashboard implements OnInit {
                 ? noLeidasApi
                 : this.notificaciones.filter(n => !n.leida).length;
 
-            const activas = (ofertas ?? []).filter(
+            const activas = listaOfertas.filter(
               o => o.estado === 'Publicada' || o.estado === 'Aprobada'
             );
 
@@ -135,7 +145,7 @@ export class Dashboard implements OnInit {
             );
 
             return forkJoin(
-              activas.slice(0, 8).map((oferta, indice) =>
+              activas.slice(0, 8).map((oferta: Oferta, indice: number) =>
                 this.ofertasService.habilidades(oferta.idOferta).pipe(
                   catchError(() => of([] as Habilidad[])),
                   map(habs =>
@@ -153,7 +163,7 @@ export class Dashboard implements OnInit {
         )
       )
       .subscribe({
-        next: (recomendadas) => {
+        next: (recomendadas: OfertaRecomendada[]) => {
           this.ofertasRecomendadas = [...recomendadas]
             .sort(
               (a, b) =>

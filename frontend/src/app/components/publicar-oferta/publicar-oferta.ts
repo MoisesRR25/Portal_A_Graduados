@@ -1,10 +1,8 @@
-import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, from, of } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { Habilidad, ModalidadApi, Oferta, OfertaEdicion } from '../../models/oferta.model';
-import { API_URL } from '../../services/api.config';
 import { AuthService } from '../../services/auth.service';
 import { OfertasService } from '../../services/ofertas.service';
 
@@ -15,11 +13,10 @@ import { OfertasService } from '../../services/ofertas.service';
   styleUrl: './publicar-oferta.css'
 })
 export class PublicarOferta implements OnInit {
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
-  private ofertasService = inject(OfertasService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idEmpresa = 0;
   correoEmpresa = '';
@@ -34,8 +31,9 @@ export class PublicarOferta implements OnInit {
   cargandoCatalogo = true;
   publicando = false;
 
-  // Catálogo real de habilidades
+  // Catálogo real de habilidades (con paginación y total del servidor)
   catalogoHabilidades: Habilidad[] = [];
+  totalHabilidadesServidor = 0;
   habilidadSeleccionadaId: number | '' = '';
   habilidadesSeleccionadas: Habilidad[] = [];
 
@@ -80,20 +78,25 @@ export class PublicarOferta implements OnInit {
     this.cargarCatalogoHabilidades();
   }
 
-  cargarCatalogoHabilidades(): void {
+  cargarCatalogoHabilidades(pagina = 1, tamano = 100): void {
     this.cargandoCatalogo = true;
 
-    this.http
-      .get<Habilidad[]>(`${API_URL}/habilidades`)
-      .pipe(catchError(() => of([] as Habilidad[])))
+    this.ofertasService
+      .catalogoHabilidades(pagina, tamano)
+      .pipe(catchError(() => of(null)))
       .subscribe({
-        next: (lista) => {
-          this.catalogoHabilidades = Array.isArray(lista) ? lista : [];
+        next: (resp) => {
+          const lista = Array.isArray(resp?.body) ? resp.body : [];
+          const headerTotal = Number(resp?.headers.get('X-Total-Count'));
+          this.catalogoHabilidades = lista;
+          this.totalHabilidadesServidor =
+            Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : lista.length;
           this.cargandoCatalogo = false;
           this.cdr.markForCheck();
         },
         error: () => {
           this.catalogoHabilidades = [];
+          this.totalHabilidadesServidor = 0;
           this.cargandoCatalogo = false;
           this.cdr.markForCheck();
         }
@@ -379,9 +382,9 @@ export class PublicarOferta implements OnInit {
         }
 
         const peticionesHabilidades = this.habilidadesSeleccionadas.map(hab =>
-          this.asociarHabilidadOferta(idOferta, hab.idHabilidad).pipe(
-            catchError(() => of(null))
-          )
+          this.ofertasService
+            .asociarHabilidad(idOferta, hab.idHabilidad)
+            .pipe(catchError(() => of(null)))
         );
 
         forkJoin(peticionesHabilidades).subscribe({
@@ -396,21 +399,6 @@ export class PublicarOferta implements OnInit {
           e.error?.mensaje || 'No se pudo publicar la oferta en el servidor.';
         this.cdr.markForCheck();
       }
-    });
-  }
-
-  private asociarHabilidadOferta(idOferta: number, idHabilidad: number) {
-    return from(
-      this.asociarHabilidadPromise(idOferta, idHabilidad)
-    );
-  }
-
-  private asociarHabilidadPromise(idOferta: number, idHabilidad: number): Promise<unknown> {
-    return new Promise((resolve) => {
-      this.http
-        .put(`${API_URL}/ofertas/${idOferta}/habilidades/${idHabilidad}`, {})
-        .pipe(catchError(() => of(null)))
-        .subscribe((res) => resolve(res));
     });
   }
 

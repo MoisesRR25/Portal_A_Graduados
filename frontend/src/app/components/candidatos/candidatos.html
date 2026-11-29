@@ -407,7 +407,7 @@
               <option [ngValue]="oferta.idOferta">
 
                 {{ oferta.cargo }}
-                ({{ contarCandidatosOferta(oferta.idOferta) }})
+                ({{ contarCandidatosOferta(oferta.idOferta) }} en página)
 
               </option>
 
@@ -429,7 +429,8 @@
           <select
             id="estadoCandidato"
             name="estadoCandidato"
-            [(ngModel)]="filtroEstado"
+            [ngModel]="filtroEstado"
+            (ngModelChange)="onCambioFiltroEstado($event)"
           >
 
             <option value="Todos">
@@ -440,25 +441,25 @@
 
             <option value="Pendiente">
 
-              Pendientes ({{ totalPendientes }})
+              Pendientes ({{ totalPendientes }} en página)
 
             </option>
 
             <option value="En revision">
 
-              En revisión ({{ totalEnRevision }})
+              En revisión ({{ totalEnRevision }} en página)
 
             </option>
 
             <option value="Aceptada">
 
-              Aceptadas ({{ totalAceptadas }})
+              Aceptadas ({{ totalAceptadas }} en página)
 
             </option>
 
             <option value="Rechazada">
 
-              Rechazadas ({{ totalRechazadas }})
+              Rechazadas ({{ totalRechazadas }} en página)
 
             </option>
 
@@ -470,13 +471,7 @@
 
           <span aria-live="polite">
 
-            {{ candidatosFiltrados.length }}
-
-            de
-
-            {{ candidatos.length }}
-
-            postulaciones
+            Mostrando {{ candidatosFiltrados.length }} en página · {{ totalCandidatosServidor }} en total (pág. {{ pagina }} de {{ totalPaginas }})
 
           </span>
 
@@ -648,6 +643,51 @@
           }
 
         </section>
+
+        <!-- CONTROLES DE PAGINACIÓN -->
+        @if (totalCandidatosServidor > 0) {
+
+          <div class="pagination-controls" role="navigation" aria-label="Paginación de candidatos">
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina <= 1"
+              (click)="irAPagina(pagina - 1)"
+            >
+              ‹ Anterior
+            </button>
+
+            <span>
+              Página {{ pagina }} de {{ totalPaginas }} ({{ totalCandidatosServidor }} en total)
+            </span>
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina >= totalPaginas"
+              (click)="irAPagina(pagina + 1)"
+            >
+              Siguiente ›
+            </button>
+
+            <label for="tamano-pagina-candidatos">
+              Por página:
+            </label>
+
+            <select
+              id="tamano-pagina-candidatos"
+              [ngModel]="tamano"
+              (ngModelChange)="cambiarTamano(+$event)"
+            >
+              <option [value]="10">10</option>
+              <option [value]="20">20</option>
+              <option [value]="50">50</option>
+            </select>
+
+          </div>
+
+        }
 
       }
 

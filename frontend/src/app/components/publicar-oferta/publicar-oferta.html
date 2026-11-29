@@ -640,6 +640,9 @@
 
               <label for="habilidadesOferta">
                 Habilidades requeridas
+                @if (!cargandoCatalogo && totalHabilidadesServidor > 0) {
+                  <span>({{ totalHabilidadesServidor }} en catálogo)</span>
+                }
               </label>
 
               <div class="skill-input-row">

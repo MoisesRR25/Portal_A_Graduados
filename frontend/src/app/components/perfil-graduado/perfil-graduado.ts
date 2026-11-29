@@ -41,12 +41,12 @@ interface FormularioItem {
   styleUrl: './perfil-graduado.css'
 })
 export class PerfilGraduado implements OnInit {
-  private authService = inject(AuthService);
-  private graduadosService = inject(GraduadosService);
-  private ofertasService = inject(OfertasService);
-  private cvService = inject(CvService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly graduadosService = inject(GraduadosService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly cvService = inject(CvService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idGraduado = 0;
   graduado: Graduado | null = null;
@@ -114,6 +114,11 @@ export class PerfilGraduado implements OnInit {
     this.cargarDatos();
   }
 
+  private resolverMensajeError(e: unknown, fallback: string): string {
+    const err = e as { error?: { mensaje?: string }; message?: string };
+    return err?.error?.mensaje || err?.message || fallback;
+  }
+
   cargarDatos(): void {
     this.cargando = true;
     this.errorFormulario = '';
@@ -126,17 +131,19 @@ export class PerfilGraduado implements OnInit {
       proyectos: this.graduadosService
         .listarProyectos(this.idGraduado)
         .pipe(catchError(() => of([] as Proyecto[]))),
-      catalogo: this.ofertasService
-        .catalogoHabilidades()
-        .pipe(catchError(() => of([] as Habilidad[])))
+      catalogoResp: this.ofertasService
+        .catalogoHabilidades(1, 100)
+        .pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ detalle, experiencias, proyectos, catalogo }) => {
+      next: ({ detalle, experiencias, proyectos, catalogoResp }) => {
         const g = detalle.graduado;
         this.graduado = g;
         this.habilidades = detalle.habilidades ?? [];
         this.experiencias = experiencias;
         this.proyectos = proyectos;
-        this.catalogoHabilidades = catalogo;
+        this.catalogoHabilidades = Array.isArray(catalogoResp?.body)
+          ? catalogoResp.body
+          : [];
 
         if (g.anioGraduacion && !this.anios.includes(g.anioGraduacion)) {
           this.anios = [g.anioGraduacion, ...this.anios].sort((a, b) => b - a);
@@ -160,8 +167,10 @@ export class PerfilGraduado implements OnInit {
       },
       error: (e) => {
         this.cargando = false;
-        this.errorFormulario =
-          e.error?.mensaje || 'No se pudo cargar la información del perfil.';
+        this.errorFormulario = this.resolverMensajeError(
+          e,
+          'No se pudo cargar la información del perfil.'
+        );
         this.cdr.markForCheck();
       }
     });
@@ -274,8 +283,10 @@ export class PerfilGraduado implements OnInit {
       },
       error: (e) => {
         this.guardandoPerfil = false;
-        this.errorFormulario =
-          e.error?.mensaje || 'No se pudieron guardar los cambios en el perfil.';
+        this.errorFormulario = this.resolverMensajeError(
+          e,
+          'No se pudieron guardar los cambios en el perfil.'
+        );
         this.cdr.markForCheck();
       }
     });
@@ -391,8 +402,10 @@ export class PerfilGraduado implements OnInit {
         },
         error: (e) => {
           this.guardandoItem = false;
-          this.errorItem =
-            e.error?.mensaje || 'No se pudo guardar la experiencia.';
+          this.errorItem = this.resolverMensajeError(
+            e,
+            'No se pudo guardar la experiencia.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -441,8 +454,10 @@ export class PerfilGraduado implements OnInit {
         },
         error: (e) => {
           this.guardandoItem = false;
-          this.errorItem =
-            e.error?.mensaje || 'No se pudo guardar el proyecto.';
+          this.errorItem = this.resolverMensajeError(
+            e,
+            'No se pudo guardar el proyecto.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -473,8 +488,10 @@ export class PerfilGraduado implements OnInit {
         },
         error: (e) => {
           this.guardandoItem = false;
-          this.errorItem =
-            e.error?.mensaje || 'No se pudo eliminar la experiencia.';
+          this.errorItem = this.resolverMensajeError(
+            e,
+            'No se pudo eliminar la experiencia.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -489,8 +506,10 @@ export class PerfilGraduado implements OnInit {
         },
         error: (e) => {
           this.guardandoItem = false;
-          this.errorItem =
-            e.error?.mensaje || 'No se pudo eliminar el proyecto.';
+          this.errorItem = this.resolverMensajeError(
+            e,
+            'No se pudo eliminar el proyecto.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -530,8 +549,10 @@ export class PerfilGraduado implements OnInit {
       },
       error: (e) => {
         this.guardandoHabilidad = false;
-        this.errorHabilidad =
-          e.error?.mensaje || 'No se pudo asignar la habilidad.';
+        this.errorHabilidad = this.resolverMensajeError(
+          e,
+          'No se pudo asignar la habilidad.'
+        );
         this.cdr.markForCheck();
       }
     });
@@ -554,8 +575,10 @@ export class PerfilGraduado implements OnInit {
         },
         error: (e) => {
           this.guardandoHabilidad = false;
-          this.errorHabilidad =
-            e.error?.mensaje || 'No se pudo quitar la habilidad.';
+          this.errorHabilidad = this.resolverMensajeError(
+            e,
+            'No se pudo quitar la habilidad.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -600,8 +623,10 @@ export class PerfilGraduado implements OnInit {
       },
       error: (e) => {
         this.subiendoCv = false;
-        this.errorArchivo =
-          e.error?.mensaje || 'No se pudo subir el archivo PDF.';
+        this.errorArchivo = this.resolverMensajeError(
+          e,
+          'No se pudo subir el archivo PDF.'
+        );
         this.cdr.markForCheck();
       }
     });
@@ -623,8 +648,10 @@ export class PerfilGraduado implements OnInit {
       },
       error: (e) => {
         this.descargandoCv = false;
-        this.errorArchivo =
-          e.error?.mensaje || 'No se pudo descargar el currículum.';
+        this.errorArchivo = this.resolverMensajeError(
+          e,
+          'No se pudo descargar el currículum.'
+        );
         this.cdr.markForCheck();
       }
     });

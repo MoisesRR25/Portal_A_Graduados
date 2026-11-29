@@ -260,12 +260,12 @@
 
       <div class="stats-cards-grid">
 
-        <!-- TOTAL -->
+        <!-- TOTAL GLOBAL DEL SERVIDOR -->
         <div class="stat-card">
 
           <span class="stat-num">
 
-            {{ totalPostulaciones }}
+            {{ totalPostulacionesServidor }}
 
           </span>
 
@@ -275,7 +275,7 @@
 
         </div>
 
-        <!-- PENDIENTES / EN REVISIÓN -->
+        <!-- PENDIENTES / EN REVISIÓN EN PÁGINA -->
         <div class="stat-card">
 
           <span class="stat-num yellow">
@@ -285,12 +285,12 @@
           </span>
 
           <small>
-            Pendientes / En revisión
+            En revisión (página)
           </small>
 
         </div>
 
-        <!-- ACEPTADAS -->
+        <!-- ACEPTADAS EN PÁGINA -->
         <div class="stat-card">
 
           <span class="stat-num green">
@@ -300,12 +300,12 @@
           </span>
 
           <small>
-            Aceptadas
+            Aceptadas (página)
           </small>
 
         </div>
 
-        <!-- RECHAZADAS -->
+        <!-- RECHAZADAS EN PÁGINA -->
         <div class="stat-card">
 
           <span class="stat-num gray">
@@ -315,7 +315,7 @@
           </span>
 
           <small>
-            Rechazadas
+            Rechazadas (página)
           </small>
 
         </div>
@@ -347,7 +347,7 @@
             (click)="seleccionarFiltro('todas')"
           >
 
-            Todas ({{ totalPostulaciones }})
+            Todas @if (filtroSeleccionado === 'todas') { ({{ totalPostulacionesServidor }}) }
 
           </button>
 
@@ -364,7 +364,7 @@
             (click)="seleccionarFiltro('activas')"
           >
 
-            Activas ({{ totalActivas }})
+            Activas @if (filtroSeleccionado === 'activas') { ({{ totalPostulacionesServidor }}) }
 
           </button>
 
@@ -381,7 +381,7 @@
             (click)="seleccionarFiltro('finalizadas')"
           >
 
-            Finalizadas ({{ totalFinalizadas }})
+            Finalizadas @if (filtroSeleccionado === 'finalizadas') { ({{ totalPostulacionesServidor }}) }
 
           </button>
 
@@ -403,7 +403,16 @@
             placeholder="Filtrar por empresa, puesto o estado..."
             aria-label="Filtrar postulaciones"
             [(ngModel)]="busqueda"
+            (keyup.enter)="buscarEnServidor()"
           >
+
+          <button
+            type="button"
+            class="btn-details"
+            (click)="buscarEnServidor()"
+          >
+            Buscar
+          </button>
 
         </div>
 
@@ -425,9 +434,9 @@
 
           de
 
-          {{ totalPostulaciones }}
+          {{ totalPostulacionesServidor }}
 
-          postulaciones.
+          postulaciones (página {{ pagina }} de {{ totalPaginas }}).
 
           @if (busqueda || filtroSeleccionado !== 'todas') {
 
@@ -594,14 +603,14 @@
                       </h3>
 
                       <p>
-                        @if (totalPostulaciones === 0) {
+                        @if (totalPostulacionesServidor === 0) {
                           Aún no te has postulado a ninguna oferta. Explora la bolsa de trabajo para comenzar.
                         } @else {
                           Prueba otra búsqueda o cambia el filtro seleccionado.
                         }
                       </p>
 
-                      @if (totalPostulaciones === 0) {
+                      @if (totalPostulacionesServidor === 0) {
                         <a
                           routerLink="/bolsa-interna"
                           class="post-secondary-btn"
@@ -629,6 +638,46 @@
             </tbody>
 
           </table>
+
+          <!-- CONTROLES DE PAGINACIÓN -->
+          @if (totalPostulacionesServidor > 0) {
+            <div class="pagination-controls" role="navigation" aria-label="Paginación de postulaciones">
+              <button
+                type="button"
+                class="btn-details"
+                [disabled]="pagina <= 1"
+                (click)="irAPagina(pagina - 1)"
+              >
+                ‹ Anterior
+              </button>
+
+              <span>
+                Página {{ pagina }} de {{ totalPaginas }} ({{ totalPostulacionesServidor }} en total)
+              </span>
+
+              <button
+                type="button"
+                class="btn-details"
+                [disabled]="pagina >= totalPaginas"
+                (click)="irAPagina(pagina + 1)"
+              >
+                Siguiente ›
+              </button>
+
+              <label for="tamano-pagina-postulaciones">
+                Por página:
+              </label>
+              <select
+                id="tamano-pagina-postulaciones"
+                [ngModel]="tamano"
+                (ngModelChange)="cambiarTamano(+$event)"
+              >
+                <option [value]="10">10</option>
+                <option [value]="20">20</option>
+                <option [value]="50">50</option>
+              </select>
+            </div>
+          }
 
         </div>
       }

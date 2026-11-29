@@ -395,9 +395,9 @@
 
             <div>
               <span class="stat-num">
-                {{ totalOfertas }}
+                {{ totalOfertasServidor }}
               </span>
-              <small>Ofertas registradas</small>
+              <small>Ofertas en servidor</small>
             </div>
 
           </div>
@@ -410,7 +410,7 @@
               <span class="stat-num">
                 {{ ofertasPublicadas }}
               </span>
-              <small>Publicadas</small>
+              <small>Publicadas (página actual)</small>
             </div>
 
           </div>
@@ -423,7 +423,7 @@
               <span class="stat-num">
                 {{ totalPostulaciones }}
               </span>
-              <small>Postulaciones recibidas</small>
+              <small>Postulaciones (página actual)</small>
             </div>
 
           </div>
@@ -436,7 +436,7 @@
               <span class="stat-num">
                 {{ ofertasEnRevision }}
               </span>
-              <small>Pendientes de revisión</small>
+              <small>En revisión (página actual)</small>
             </div>
 
           </div>
@@ -461,7 +461,7 @@
         <!-- TABLA DE OFERTAS -->
         <div class="card table-card">
 
-          <!-- PESTAÑAS CON FILTROS REALES EN ANGULAR -->
+          <!-- PESTAÑAS DE FILTRO POR SERVIDOR -->
           <div
             class="table-tabs-header"
             role="group"
@@ -475,7 +475,7 @@
               [attr.aria-pressed]="filtroActual === 'Todas'"
               (click)="cambiarFiltro('Todas')"
             >
-              Todas ({{ totalOfertas }})
+              Todas ({{ totalOfertasServidor }})
             </button>
 
             <button
@@ -485,7 +485,7 @@
               [attr.aria-pressed]="filtroActual === 'Publicada'"
               (click)="cambiarFiltro('Publicada')"
             >
-              Publicadas ({{ ofertasPublicadas }})
+              Publicadas
             </button>
 
             <button
@@ -495,7 +495,7 @@
               [attr.aria-pressed]="filtroActual === 'En revision'"
               (click)="cambiarFiltro('En revision')"
             >
-              Pendientes de revisión ({{ ofertasEnRevision }})
+              Pendientes de revisión
             </button>
 
             <button
@@ -505,7 +505,7 @@
               [attr.aria-pressed]="filtroActual === 'Aprobada'"
               (click)="cambiarFiltro('Aprobada')"
             >
-              Aprobadas ({{ ofertasAprobadas }})
+              Aprobadas
             </button>
 
             <button
@@ -515,7 +515,7 @@
               [attr.aria-pressed]="filtroActual === 'Rechazada'"
               (click)="cambiarFiltro('Rechazada')"
             >
-              Rechazadas ({{ ofertasRechazadas }})
+              Rechazadas
             </button>
 
             <button
@@ -525,7 +525,7 @@
               [attr.aria-pressed]="filtroActual === 'Cerrada'"
               (click)="cambiarFiltro('Cerrada')"
             >
-              Cerradas ({{ ofertasCerradas }})
+              Cerradas
             </button>
 
           </div>
@@ -659,6 +659,44 @@
               </tbody>
 
             </table>
+
+            <!-- PAGINACIÓN DEL SERVIDOR -->
+            <div class="pagination-bar">
+              <span>
+                Página {{ pagina }} de {{ totalPaginas }} · Mostrando {{ ofertasVisibles.length }} de {{ totalOfertasServidor }} en servidor
+              </span>
+
+              <div class="pagination-controls">
+                <label for="tamano-pagina-ofertas">Tamaño:</label>
+                <select
+                  id="tamano-pagina-ofertas"
+                  [value]="tamano"
+                  (change)="cambiarTamano(+$any($event.target).value)"
+                >
+                  <option [value]="10">10</option>
+                  <option [value]="20">20</option>
+                  <option [value]="50">50</option>
+                </select>
+
+                <button
+                  type="button"
+                  class="btn-security-back"
+                  [disabled]="pagina <= 1 || cargando"
+                  (click)="irAPagina(pagina - 1)"
+                >
+                  Anterior
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-security-back"
+                  [disabled]="pagina >= totalPaginas || cargando"
+                  (click)="irAPagina(pagina + 1)"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
           }
 
         </div>

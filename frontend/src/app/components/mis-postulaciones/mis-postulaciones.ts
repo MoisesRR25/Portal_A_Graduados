@@ -8,8 +8,8 @@ import { EstadoPostulacion, Postulacion } from '../../models/postulacion.model';
 import { AuthService } from '../../services/auth.service';
 import { CvService } from '../../services/cv.service';
 import { GraduadosService } from '../../services/graduados.service';
+import { FiltrosPostulacionesApi, PostulacionesService } from '../../services/postulaciones.service';
 import { OfertasService } from '../../services/ofertas.service';
-import { PostulacionesService } from '../../services/postulaciones.service';
 
 type FiltroPostulaciones = 'todas' | 'activas' | 'finalizadas';
 
@@ -29,13 +29,13 @@ export interface PostulacionVista extends Postulacion {
   styleUrl: './mis-postulaciones.css'
 })
 export class MisPostulaciones implements OnInit {
-  private authService = inject(AuthService);
-  private graduadosService = inject(GraduadosService);
-  private postulacionesService = inject(PostulacionesService);
-  private ofertasService = inject(OfertasService);
-  private cvService = inject(CvService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly graduadosService = inject(GraduadosService);
+  private readonly postulacionesService = inject(PostulacionesService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly cvService = inject(CvService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idGraduado = 0;
   graduado: Graduado | null = null;
@@ -56,6 +56,12 @@ export class MisPostulaciones implements OnInit {
 
   postulacionSeleccionada: PostulacionVista | null = null;
 
+  // Paginación y total en servidor
+  pagina = 1;
+  tamano = 20;
+  totalPostulacionesServidor = 0;
+  totalOfertasServidor = 0;
+
   // Búsqueda y filtros
   busqueda = '';
   filtroSeleccionado: FiltroPostulaciones = 'todas';
@@ -72,10 +78,37 @@ export class MisPostulaciones implements OnInit {
     }
 
     this.idGraduado = sesion.usuario.idGraduado;
-    this.cargarDatos();
+    this.cargarDatos(this.pagina, this.tamano);
   }
 
-  cargarDatos(): void {
+  get totalPaginas(): number {
+    return Math.max(1, Math.ceil(this.totalPostulacionesServidor / this.tamano));
+  }
+
+  private obtenerParametrosFiltro(): FiltrosPostulacionesApi {
+    const filtros: FiltrosPostulacionesApi = {
+      idGraduado: this.idGraduado,
+      pagina: this.pagina,
+      tamano: this.tamano
+    };
+
+    const termino = this.busqueda.trim();
+    if (termino) {
+      filtros['busqueda'] = termino;
+    }
+
+    if (this.filtroSeleccionado === 'activas') {
+      filtros['estado'] = 'Pendiente';
+    } else if (this.filtroSeleccionado === 'finalizadas') {
+      filtros['estado'] = 'Aceptada';
+    }
+
+    return filtros;
+  }
+
+  cargarDatos(pagina = this.pagina, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
     this.cargando = true;
     this.errorGeneral = '';
 
@@ -83,24 +116,43 @@ export class MisPostulaciones implements OnInit {
       perfil: this.graduadosService
         .obtener(this.idGraduado)
         .pipe(catchError(() => of(null))),
-      postulacionesResp: this.postulacionesService.listar({
-        idGraduado: this.idGraduado
-      }),
-      ofertas: this.ofertasService
-        .listar()
-        .pipe(catchError(() => of([] as Oferta[])))
+      postulacionesResp: this.postulacionesService.listar(
+        this.obtenerParametrosFiltro()
+      ),
+      ofertasResp: this.ofertasService
+        .listar({ pagina: 1, tamano: 100 })
+        .pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ perfil, postulacionesResp, ofertas }) => {
+      next: ({ perfil, postulacionesResp, ofertasResp }) => {
         if (perfil) {
           this.graduado = perfil.graduado;
         }
 
+        const listaOfertas: Oferta[] = Array.isArray(ofertasResp?.body)
+          ? ofertasResp.body
+          : [];
+        const totalOfertasHeader = Number(ofertasResp?.headers.get('X-Total-Count'));
+        this.totalOfertasServidor =
+          Number.isFinite(totalOfertasHeader) && totalOfertasHeader >= 0
+            ? totalOfertasHeader
+            : listaOfertas.length;
+
         const mapaOfertas = new Map<number, Oferta>();
-        for (const oferta of ofertas ?? []) {
+        for (const oferta of listaOfertas) {
           mapaOfertas.set(oferta.idOferta, oferta);
         }
 
-        const lista = postulacionesResp.body ?? [];
+        const lista = Array.isArray(postulacionesResp?.body)
+          ? postulacionesResp.body
+          : [];
+        const totalPostulacionesHeader = Number(
+          postulacionesResp?.headers.get('X-Total-Count')
+        );
+        this.totalPostulacionesServidor =
+          Number.isFinite(totalPostulacionesHeader) && totalPostulacionesHeader >= 0
+            ? totalPostulacionesHeader
+            : lista.length;
+
         this.postulaciones = lista.map((p, indice) =>
           this.mapearPostulacionVista(p, mapaOfertas.get(p.idOferta), indice)
         );
@@ -115,6 +167,20 @@ export class MisPostulaciones implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  irAPagina(nuevaPagina: number): void {
+    if (nuevaPagina < 1 || nuevaPagina > this.totalPaginas || nuevaPagina === this.pagina) {
+      return;
+    }
+    this.cargarDatos(nuevaPagina, this.tamano);
+  }
+
+  cambiarTamano(nuevoTamano: number): void {
+    if (!Number.isFinite(nuevoTamano) || nuevoTamano <= 0 || nuevoTamano === this.tamano) {
+      return;
+    }
+    this.cargarDatos(1, nuevoTamano);
   }
 
   private mapearPostulacionVista(
@@ -148,9 +214,9 @@ export class MisPostulaciones implements OnInit {
     return `${primerNombre} ${primerApellido}`.trim() || 'Graduado';
   }
 
-  // Estadísticas automáticas
+  // Totales del servidor y conteos de la página cargada
   get totalPostulaciones(): number {
-    return this.postulaciones.length;
+    return this.totalPostulacionesServidor;
   }
 
   get totalRevision(): number {
@@ -197,7 +263,7 @@ export class MisPostulaciones implements OnInit {
     return ruta.split(/[\\/]/).pop() || 'CV_Graduado.pdf';
   }
 
-  // Búsqueda y filtrado
+  // Búsqueda y orden sobre la página actual
   get postulacionesFiltradas(): PostulacionVista[] {
     const texto = this.normalizar(this.busqueda);
 
@@ -212,20 +278,7 @@ export class MisPostulaciones implements OnInit {
           ].join(' ')
         );
 
-        const coincideBusqueda = !texto || contenido.includes(texto);
-
-        let coincideEstado = true;
-        if (this.filtroSeleccionado === 'activas') {
-          coincideEstado =
-            postulacion.estado === 'Pendiente' ||
-            postulacion.estado === 'En revision';
-        } else if (this.filtroSeleccionado === 'finalizadas') {
-          coincideEstado =
-            postulacion.estado === 'Aceptada' ||
-            postulacion.estado === 'Rechazada';
-        }
-
-        return coincideBusqueda && coincideEstado;
+        return !texto || contenido.includes(texto);
       })
       .sort(
         (a, b) =>
@@ -236,11 +289,17 @@ export class MisPostulaciones implements OnInit {
 
   seleccionarFiltro(filtro: FiltroPostulaciones): void {
     this.filtroSeleccionado = filtro;
+    this.cargarDatos(1, this.tamano);
+  }
+
+  buscarEnServidor(): void {
+    this.cargarDatos(1, this.tamano);
   }
 
   limpiarFiltros(): void {
     this.busqueda = '';
     this.filtroSeleccionado = 'todas';
+    this.cargarDatos(1, this.tamano);
   }
 
   formatearFecha(fecha: string): string {
@@ -363,6 +422,7 @@ export class MisPostulaciones implements OnInit {
         this.postulaciones = this.postulaciones.filter(
           p => p.idPostulacion !== objetivo.idPostulacion
         );
+        this.totalPostulacionesServidor = Math.max(0, this.totalPostulacionesServidor - 1);
         this.retirando = false;
         this.mensajeAccion = `Retiraste tu postulación a «${objetivo.puesto}» en ${objetivo.empresa}.`;
         this.cerrarDetalle();

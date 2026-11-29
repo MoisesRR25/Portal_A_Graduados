@@ -282,7 +282,7 @@
       <!-- BUSCADOR -->
       <form
         class="search-bar"
-        (ngSubmit)="buscarPerfiles()"
+        (ngSubmit)="buscarPerfiles(1, tamano)"
       >
 
         <span class="search-icon">
@@ -315,7 +315,7 @@
           aria-label="Área de trabajo"
           name="filtroArea"
           [(ngModel)]="filtroArea"
-          (ngModelChange)="buscarPerfiles()"
+          (ngModelChange)="buscarPerfiles(1, tamano)"
           placeholder="Área de trabajo (ej. Desarrollo)"
         />
 
@@ -324,7 +324,7 @@
           aria-label="Ubicación"
           name="filtroUbicacion"
           [(ngModel)]="filtroUbicacion"
-          (ngModelChange)="buscarPerfiles()"
+          (ngModelChange)="buscarPerfiles(1, tamano)"
         >
 
           <option value="">
@@ -349,7 +349,7 @@
           aria-label="Habilidad"
           name="filtroHabilidad"
           [(ngModel)]="filtroHabilidad"
-          (ngModelChange)="buscarPerfiles()"
+          (ngModelChange)="buscarPerfiles(1, tamano)"
         >
 
           <option value="">
@@ -379,9 +379,7 @@
           aria-live="polite"
         >
 
-          {{ perfiles.length }}
-
-          perfiles encontrados
+          Mostrando {{ perfiles.length }} de {{ totalPerfilesServidor }} perfiles encontrados (pág. {{ pagina }} de {{ totalPaginas }})
 
         </span>
 
@@ -508,6 +506,51 @@
           }
 
         </section>
+
+        <!-- CONTROLES DE PAGINACIÓN -->
+        @if (totalPerfilesServidor > 0) {
+
+          <div class="pagination-controls" role="navigation" aria-label="Paginación de perfiles">
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina <= 1"
+              (click)="irAPagina(pagina - 1)"
+            >
+              ‹ Anterior
+            </button>
+
+            <span>
+              Página {{ pagina }} de {{ totalPaginas }} ({{ totalPerfilesServidor }} en total)
+            </span>
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina >= totalPaginas"
+              (click)="irAPagina(pagina + 1)"
+            >
+              Siguiente ›
+            </button>
+
+            <label for="tamano-pagina-perfiles">
+              Por página:
+            </label>
+
+            <select
+              id="tamano-pagina-perfiles"
+              [ngModel]="tamano"
+              (ngModelChange)="cambiarTamano(+$event)"
+            >
+              <option [value]="10">10</option>
+              <option [value]="20">20</option>
+              <option [value]="50">50</option>
+            </select>
+
+          </div>
+
+        }
 
       }
 

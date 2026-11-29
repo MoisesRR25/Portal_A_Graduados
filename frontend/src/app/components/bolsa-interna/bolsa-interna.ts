@@ -28,14 +28,14 @@ export interface OfertaVista extends Oferta {
   styleUrl: './bolsa-interna.css'
 })
 export class BolsaInterna implements OnInit {
-  private authService = inject(AuthService);
-  private ofertasService = inject(OfertasService);
-  private graduadosService = inject(GraduadosService);
-  private postulacionesService = inject(PostulacionesService);
-  private cvService = inject(CvService);
-  private reportesService = inject(ReportesService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly graduadosService = inject(GraduadosService);
+  private readonly postulacionesService = inject(PostulacionesService);
+  private readonly cvService = inject(CvService);
+  private readonly reportesService = inject(ReportesService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idGraduado = 0;
   graduado: Graduado | null = null;
@@ -54,6 +54,11 @@ export class BolsaInterna implements OnInit {
   ofertaSeleccionada: OfertaVista | null = null;
   mensajeAccion = '';
   errorGeneral = '';
+
+  // Paginación y total en servidor
+  pagina = 1;
+  tamano = 20;
+  totalOfertasServidor = 0;
 
   // Filtros de búsqueda
   textoBusqueda = '';
@@ -101,7 +106,9 @@ export class BolsaInterna implements OnInit {
     this.cargarDatos();
   }
 
-  cargarDatos(): void {
+  cargarDatos(pagina = this.pagina, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
     this.cargando = true;
     this.errorGeneral = '';
 
@@ -109,16 +116,19 @@ export class BolsaInterna implements OnInit {
       perfil: this.graduadosService
         .obtener(this.idGraduado)
         .pipe(catchError(() => of(null))),
-      ofertas: this.ofertasService.listar(),
-      catalogo: this.ofertasService
-        .catalogoHabilidades()
-        .pipe(catchError(() => of([] as Habilidad[]))),
+      ofertasResp: this.ofertasService.listar({
+        pagina: this.pagina,
+        tamano: this.tamano
+      }),
+      catalogoResp: this.ofertasService
+        .catalogoHabilidades(1, 100)
+        .pipe(catchError(() => of(null))),
       postulacionesResp: this.postulacionesService
         .listar({ idGraduado: this.idGraduado })
         .pipe(catchError(() => of(null)))
     })
       .pipe(
-        switchMap(({ perfil, ofertas, catalogo, postulacionesResp }) => {
+        switchMap(({ perfil, ofertasResp, catalogoResp, postulacionesResp }) => {
           if (perfil) {
             this.graduado = perfil.graduado;
             this.habilidadesGraduado = new Set(
@@ -126,7 +136,18 @@ export class BolsaInterna implements OnInit {
             );
           }
 
-          this.catalogoHabilidades = catalogo;
+          this.catalogoHabilidades = Array.isArray(catalogoResp?.body)
+            ? catalogoResp.body
+            : [];
+
+          const listaOfertas: Oferta[] = Array.isArray(ofertasResp?.body)
+            ? ofertasResp.body
+            : [];
+          const headerTotal = Number(ofertasResp?.headers.get('X-Total-Count'));
+          this.totalOfertasServidor =
+            Number.isFinite(headerTotal) && headerTotal >= 0
+              ? headerTotal
+              : listaOfertas.length;
 
           const mapaPostulaciones = new Map<number, Postulacion>();
           for (const p of postulacionesResp?.body ?? []) {
@@ -134,7 +155,7 @@ export class BolsaInterna implements OnInit {
           }
           this.postulacionesPorOferta = mapaPostulaciones;
 
-          const activas = (ofertas ?? []).filter(
+          const activas = listaOfertas.filter(
             o => o.estado === 'Publicada' || o.estado === 'Aprobada'
           );
 
@@ -143,7 +164,7 @@ export class BolsaInterna implements OnInit {
           }
 
           return forkJoin(
-            activas.map((oferta, indice) =>
+            activas.map((oferta: Oferta, indice: number) =>
               this.ofertasService.habilidades(oferta.idOferta).pipe(
                 catchError(() => of([] as Habilidad[])),
                 map(habs => this.mapearOfertaVista(oferta, habs, indice))
@@ -153,7 +174,7 @@ export class BolsaInterna implements OnInit {
         })
       )
       .subscribe({
-        next: (ofertasConHabilidades) => {
+        next: (ofertasConHabilidades: OfertaVista[]) => {
           this.ofertas = ofertasConHabilidades;
           this.cargando = false;
           this.cdr.markForCheck();

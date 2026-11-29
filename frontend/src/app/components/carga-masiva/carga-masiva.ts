@@ -95,16 +95,24 @@ export class CargaMasiva implements OnInit {
   ngOnInit(): void {
     const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
     const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
-    const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
+    const rol = typeof usuarioRaw?.['rol'] === 'string'
+      ? usuarioRaw['rol'].trim().toLowerCase()
+      : '';
     const correo = typeof usuarioRaw?.['correo'] === 'string' ? usuarioRaw['correo'] : '';
 
-    if (!sesionRaw || (rol && rol !== 'Administrador de la Escuela')) {
+    const esAdmin = rol === 'administrador' || rol === 'administrador de la escuela';
+    if (!sesionRaw || !esAdmin) {
       this.router.navigate(['/login']);
       return;
     }
 
     this.correoAdmin = correo;
     this.cargarHistorial(this.pagina, this.tamano);
+  }
+
+  private resolverMensajeError(e: unknown, fallback: string): string {
+    const err = e as { error?: { mensaje?: string }; message?: string };
+    return err?.error?.mensaje || err?.message || fallback;
   }
 
   cargarHistorial(pagina = this.pagina, tamano = this.tamano): void {
@@ -125,12 +133,17 @@ export class CargaMasiva implements OnInit {
           const items = this.normalizarHistorial(resp.body);
           const headerTotal = Number(resp.headers.get('X-Total-Count'));
           this.historialCargas = items;
-          this.totalHistorialServidor = Number.isFinite(headerTotal) && headerTotal >= 0
-            ? headerTotal
-            : items.length;
+          this.totalHistorialServidor =
+            Number.isFinite(headerTotal) && headerTotal >= 0
+              ? headerTotal
+              : items.length;
           this.cdr.markForCheck();
         },
-        error: () => {
+        error: (e) => {
+          this.errorArchivo = this.resolverMensajeError(
+            e,
+            'No se pudo cargar el historial de cargas masivas.'
+          );
           this.cdr.markForCheck();
         }
       });
@@ -138,6 +151,24 @@ export class CargaMasiva implements OnInit {
 
   get totalPaginasHistorial(): number {
     return Math.max(1, Math.ceil(this.totalHistorialServidor / this.tamano));
+  }
+
+  irAPaginaHistorial(nuevaPagina: number): void {
+    if (
+      nuevaPagina < 1 ||
+      nuevaPagina > this.totalPaginasHistorial ||
+      nuevaPagina === this.pagina
+    ) {
+      return;
+    }
+    this.cargarHistorial(nuevaPagina, this.tamano);
+  }
+
+  cambiarTamanoHistorial(nuevoTamano: number): void {
+    if (!Number.isFinite(nuevoTamano) || nuevoTamano <= 0 || nuevoTamano === this.tamano) {
+      return;
+    }
+    this.cargarHistorial(1, nuevoTamano);
   }
 
   private extraerArreglo(raw: unknown): unknown[] {
@@ -808,10 +839,12 @@ export class CargaMasiva implements OnInit {
           this.cargarHistorial(1, this.tamano);
           this.cdr.markForCheck();
         },
-        error: (e: any) => {
+        error: (e) => {
           this.enviandoCarga = false;
-          this.errorArchivo =
-            e?.error?.mensaje || 'No se pudo enviar la carga masiva al servidor.';
+          this.errorArchivo = this.resolverMensajeError(
+            e,
+            'No se pudo enviar la carga masiva al servidor.'
+          );
           this.cerrarConfirmacion();
           this.cdr.markForCheck();
         }

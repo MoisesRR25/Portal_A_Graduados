@@ -1,3 +1,5 @@
+export type EstadoReporte = 'Pendiente' | 'En revision' | 'Resuelto' | 'Descartado' | string;
+
 export interface CrearReporteDto {
   idOferta: number;
   motivo: string; // 10-1000 caracteres
@@ -13,5 +15,5 @@ export interface Reporte {
   motivo: string;
   fechaReporte: string;
   resuelto?: boolean;
-  estado?: string;
+  estado?: EstadoReporte;
 }

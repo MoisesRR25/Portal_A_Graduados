@@ -3,9 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { EstadoOferta, ModalidadApi, Oferta, OfertaEdicion } from '../../models/oferta.model';
-import { Postulacion } from '../../models/postulacion.model';
 import { AuthService } from '../../services/auth.service';
-import { OfertasService } from '../../services/ofertas.service';
+import { FiltrosOfertas, OfertasService } from '../../services/ofertas.service';
 import { PostulacionesService } from '../../services/postulaciones.service';
 
 type FiltroOferta =
@@ -29,11 +28,11 @@ export interface OfertaEmpresaVista extends Oferta {
   styleUrl: './mis-ofertas-empresa.css'
 })
 export class MisOfertasEmpresa implements OnInit {
-  private authService = inject(AuthService);
-  private ofertasService = inject(OfertasService);
-  private postulacionesService = inject(PostulacionesService);
-  private router = inject(Router);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly authService = inject(AuthService);
+  private readonly ofertasService = inject(OfertasService);
+  private readonly postulacionesService = inject(PostulacionesService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   idEmpresa = 0;
   correoEmpresa = '';
@@ -47,6 +46,10 @@ export class MisOfertasEmpresa implements OnInit {
   cargandoDetalle = false;
   guardandoEdicion = false;
   cerrandoOferta = false;
+
+  pagina = 1;
+  tamano = 20;
+  totalOfertasServidor = 0;
 
   filtroActual: FiltroOferta = 'Todas';
 
@@ -83,23 +86,42 @@ export class MisOfertasEmpresa implements OnInit {
 
     this.idEmpresa = sesion.usuario.idEmpresa;
     this.correoEmpresa = sesion.usuario.correo;
-    this.cargarOfertas();
+    this.cargarOfertas(this.pagina, this.tamano);
   }
 
-  cargarOfertas(): void {
+  get totalPaginas(): number {
+    return Math.max(1, Math.ceil(this.totalOfertasServidor / this.tamano));
+  }
+
+  cargarOfertas(pagina = this.pagina, tamano = this.tamano): void {
+    this.pagina = pagina;
+    this.tamano = tamano;
     this.cargando = true;
     this.errorGeneral = '';
 
+    const filtros: FiltrosOfertas = {
+      idEmpresa: this.idEmpresa,
+      pagina: this.pagina,
+      tamano: this.tamano
+    };
+
+    if (this.filtroActual !== 'Todas') {
+      filtros['estado'] = this.filtroActual;
+    }
+
     forkJoin({
-      ofertas: this.ofertasService.listar({ idEmpresa: this.idEmpresa }),
+      ofertasResp: this.ofertasService.listar(filtros),
       postulacionesResp: this.postulacionesService
         .listar()
         .pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ ofertas, postulacionesResp }) => {
-        const propias = (ofertas ?? []).filter(
-          o => o.idEmpresa === this.idEmpresa
-        );
+      next: ({ ofertasResp, postulacionesResp }) => {
+        const listaBody = Array.isArray(ofertasResp?.body) ? ofertasResp.body : [];
+        const propias = listaBody.filter(o => o.idEmpresa === this.idEmpresa);
+
+        const headerTotal = Number(ofertasResp?.headers.get('X-Total-Count'));
+        this.totalOfertasServidor =
+          Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : propias.length;
 
         const conteoPorOferta = new Map<number, number>();
         const postulaciones = postulacionesResp?.body ?? [];
@@ -140,6 +162,20 @@ export class MisOfertasEmpresa implements OnInit {
     });
   }
 
+  irAPagina(nuevaPagina: number): void {
+    if (nuevaPagina < 1 || nuevaPagina > this.totalPaginas || nuevaPagina === this.pagina) {
+      return;
+    }
+    this.cargarOfertas(nuevaPagina, this.tamano);
+  }
+
+  cambiarTamano(nuevoTamano: number): void {
+    if (!Number.isFinite(nuevoTamano) || nuevoTamano <= 0 || nuevoTamano === this.tamano) {
+      return;
+    }
+    this.cargarOfertas(1, nuevoTamano);
+  }
+
   get nombreEmpresaVisible(): string {
     const base = this.correoEmpresa.split('@')[0] || 'Empresa';
     return base.replace(/[._-]+/g, ' ').trim() || 'Empresa';
@@ -154,7 +190,7 @@ export class MisOfertasEmpresa implements OnInit {
   }
 
   get totalOfertas(): number {
-    return this.ofertas.length;
+    return this.totalOfertasServidor;
   }
 
   get ofertasPublicadas(): number {
@@ -178,15 +214,13 @@ export class MisOfertasEmpresa implements OnInit {
   }
 
   get ofertasVisibles(): OfertaEmpresaVista[] {
-    if (this.filtroActual === 'Todas') {
-      return this.ofertas;
-    }
-    return this.ofertas.filter(o => o.estado === this.filtroActual);
+    return this.ofertas;
   }
 
   cambiarFiltro(filtro: FiltroOferta): void {
     this.filtroActual = filtro;
     this.mensajeAccion = '';
+    this.cargarOfertas(1, this.tamano);
   }
 
   formatearEstado(estado: EstadoOferta): string {
@@ -466,7 +500,7 @@ export class MisOfertasEmpresa implements OnInit {
         this.guardandoEdicion = false;
         this.cerrarVentana();
         this.mensajeAccion = 'Oferta actualizada correctamente.';
-        this.cargarOfertas();
+        this.cargarOfertas(this.pagina, this.tamano);
       },
       error: (e) => {
         this.guardandoEdicion = false;
@@ -502,7 +536,7 @@ export class MisOfertasEmpresa implements OnInit {
         this.cerrandoOferta = false;
         this.cerrarVentana();
         this.mensajeAccion = 'La oferta se cerró correctamente.';
-        this.cargarOfertas();
+        this.cargarOfertas(this.pagina, this.tamano);
       },
       error: (e) => {
         this.cerrandoOferta = false;
