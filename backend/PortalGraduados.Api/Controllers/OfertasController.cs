@@ -155,6 +155,12 @@ namespace PortalGraduados.Api.Controllers
             [FromQuery] string? habilidad,
             [FromQuery] string? clasificacion,
             [FromQuery] string? busqueda,
+            [FromQuery] string? modalidades,
+            [FromQuery] string? clasificaciones,
+            [FromQuery] string? idsHabilidades,
+            [FromQuery] decimal? salarioMinimo,
+            [FromQuery] decimal? salarioMaximo,
+            [FromQuery] string orden = "recientes",
             [FromQuery] bool vigentes = false,
             [FromQuery] bool afines = false,
             [FromQuery] int pagina = 1,
@@ -169,6 +175,132 @@ namespace PortalGraduados.Api.Controllers
             }
 
             var consulta = await ObtenerOfertasPermitidas();
+
+            if (orden != "recientes" &&
+                orden != "compatibilidad")
+            {
+                return BadRequest(new
+                {
+                    mensaje = "Orden de ofertas invalido."
+                });
+            }
+
+            if (salarioMinimo < 0 ||
+                salarioMaximo < 0 ||
+                (salarioMinimo.HasValue &&
+                 salarioMaximo.HasValue &&
+                 salarioMinimo.Value > salarioMaximo.Value) ||
+                (salarioMinimo.HasValue &&
+                 decimal.Round(salarioMinimo.Value, 2) != salarioMinimo.Value) ||
+                (salarioMaximo.HasValue &&
+                 decimal.Round(salarioMaximo.Value, 2) != salarioMaximo.Value))
+            {
+                return BadRequest(new
+                {
+                    mensaje = "Rango salarial de busqueda invalido."
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(modalidades))
+            {
+                var valores = modalidades.Split(
+                    ',',
+                    StringSplitOptions.TrimEntries |
+                    StringSplitOptions.RemoveEmptyEntries
+                )
+                .Select(m => m == "Híbrido" ? "Hibrido" : m)
+                .Distinct()
+                .ToArray();
+
+                if (valores.Any(m =>
+                    m != "Hibrido" &&
+                    m != "Presencial" &&
+                    m != "Remoto"))
+                {
+                    return BadRequest(new
+                    {
+                        mensaje = "Modalidad invalida."
+                    });
+                }
+
+                consulta = consulta.Where(o =>
+                    valores.Contains(o.Modalidad));
+            }
+
+            if (!string.IsNullOrWhiteSpace(clasificaciones))
+            {
+                var valores = clasificaciones.Split(
+                    ',',
+                    StringSplitOptions.TrimEntries |
+                    StringSplitOptions.RemoveEmptyEntries
+                )
+                .Select(c => c.ToLowerInvariant()
+                    .Replace("é", "e")
+                    .Replace("í", "i"))
+                .Distinct()
+                .ToArray();
+
+                consulta = consulta.Where(o =>
+                    valores.Contains(
+                        o.ClasificacionOportunidad
+                            .Trim()
+                            .ToLower()
+                            .Replace("é", "e")
+                            .Replace("í", "i")));
+            }
+
+            if (!string.IsNullOrWhiteSpace(idsHabilidades))
+            {
+                var valores = idsHabilidades.Split(
+                    ',',
+                    StringSplitOptions.TrimEntries |
+                    StringSplitOptions.RemoveEmptyEntries
+                );
+
+                if (valores.Length > 100 ||
+                    valores.Any(v =>
+                        !int.TryParse(v, out var id) || id <= 0))
+                {
+                    return BadRequest(new
+                    {
+                        mensaje = "Filtro de habilidades invalido."
+                    });
+                }
+
+                foreach (var id in valores.Select(int.Parse).Distinct())
+                {
+                    var idHabilidad = id;
+
+                    consulta = consulta.Where(o =>
+                        _context.OfertaHabilidades.Any(oh =>
+                            oh.IdOferta == o.IdOferta &&
+                            oh.IdHabilidad == idHabilidad));
+                }
+            }
+
+            if (salarioMinimo.HasValue || salarioMaximo.HasValue)
+            {
+                var minimo = salarioMinimo.GetValueOrDefault();
+                var maximo = salarioMaximo.GetValueOrDefault();
+
+                var idsSalarios = _context.Database.SqlQuery<int>($$"""
+                    SELECT o.id_oferta AS "Value"
+                    FROM public.oferta o
+                    CROSS JOIN LATERAL regexp_match(
+                        o.rango_salarial,
+                        '^[[:space:]]*[$]?[[:space:]]*([0-9]+(?:[.,][0-9]{1,2})?)[[:space:]]*-[[:space:]]*[$]?[[:space:]]*([0-9]+(?:[.,][0-9]{1,2})?)[[:space:]]*$'
+                    ) AS r(partes)
+                    WHERE
+                        (NOT {{salarioMinimo.HasValue}}
+                         OR replace(r.partes[2], ',', '.')::numeric >= {{minimo}})
+                    AND
+                        (NOT {{salarioMaximo.HasValue}}
+                         OR replace(r.partes[1], ',', '.')::numeric <= {{maximo}})
+                    """);
+
+                consulta = consulta.Where(o =>
+                    idsSalarios.Contains(o.IdOferta));
+            }
 
             if (afines)
             {
@@ -274,7 +406,12 @@ namespace PortalGraduados.Api.Controllers
                     o.Ubicacion.ToLower().Contains(valor) ||
                     o.DescripcionCorta.ToLower().Contains(valor) ||
                     o.Empresa.NombreComercial
-                        .ToLower().Contains(valor));
+                        .ToLower().Contains(valor) ||
+                    o.Modalidad.ToLower().Contains(valor) ||
+                    _context.OfertaHabilidades.Any(oh =>
+                        oh.IdOferta == o.IdOferta &&
+                        oh.Habilidad.NombreHabilidad
+                            .ToLower().Contains(valor)));
             }
 
             if (vigentes)
@@ -291,9 +428,58 @@ namespace PortalGraduados.Api.Controllers
             Response.Headers["X-Total-Count"] =
                 total.ToString();
 
-            var lista = await consulta
+            var consultaOrdenada = consulta
                 .OrderByDescending(o => o.FechaPublicacion)
-                .ThenByDescending(o => o.IdOferta)
+                .ThenByDescending(o => o.IdOferta);
+
+            if (orden == "compatibilidad")
+            {
+                if (!User.IsInRole(Graduado))
+                    return Forbid();
+
+                if (!int.TryParse(
+                    User.FindFirst("sub")?.Value,
+                    out int usuarioId))
+                {
+                    return Unauthorized();
+                }
+
+                var perfil = await _context.Graduados
+                    .Where(g => g.IdUsuario == usuarioId)
+                    .Select(g => new
+                    {
+                        g.IdGraduado,
+                        g.AreaTrabajo
+                    })
+                    .FirstOrDefaultAsync();
+
+                if (perfil is null)
+                    return Forbid();
+
+                var areaPerfil = perfil.AreaTrabajo.Trim().ToLower();
+
+                var habilidadesPerfil = await _context.GraduadoHabilidades
+                    .Where(gh => gh.IdGraduado == perfil.IdGraduado)
+                    .Select(gh => gh.IdHabilidad)
+                    .ToArrayAsync();
+
+                consultaOrdenada = consulta
+                    .OrderByDescending(o =>
+                        o.Area.Trim().ToLower() == areaPerfil &&
+                        _context.OfertaHabilidades.Any(oh =>
+                            oh.IdOferta == o.IdOferta &&
+                            habilidadesPerfil.Contains(oh.IdHabilidad))
+                        ? (double)_context.OfertaHabilidades.Count(oh =>
+                            oh.IdOferta == o.IdOferta &&
+                            habilidadesPerfil.Contains(oh.IdHabilidad))
+                          / _context.OfertaHabilidades.Count(oh =>
+                            oh.IdOferta == o.IdOferta)
+                        : 0.0)
+                    .ThenByDescending(o => o.FechaPublicacion)
+                    .ThenByDescending(o => o.IdOferta);
+            }
+
+            var lista = await consultaOrdenada
                 .Skip((pagina - 1) * tamano)
                 .Take(tamano)
                 .Select(Proyeccion)
@@ -305,6 +491,51 @@ namespace PortalGraduados.Api.Controllers
         // ==========================================
         // CONSULTAR DETALLE DE OFERTA
         // ==========================================
+
+        [Authorize(Roles = Graduado)]
+        [HttpGet("filtros")]
+        public async Task<IActionResult> ObtenerFiltros()
+        {
+            var consulta = await ObtenerOfertasPermitidas();
+
+            var areas = await consulta
+                .Select(o => o.Area)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToListAsync();
+
+            var ubicaciones = await consulta
+                .Select(o => o.Ubicacion)
+                .Distinct()
+                .OrderBy(u => u)
+                .ToListAsync();
+
+            var modalidades = await consulta
+                .GroupBy(o => o.Modalidad)
+                .Select(g => new
+                {
+                    valor = g.Key,
+                    total = g.Count()
+                })
+                .ToListAsync();
+
+            var clasificaciones = await consulta
+                .GroupBy(o => o.ClasificacionOportunidad)
+                .Select(g => new
+                {
+                    valor = g.Key,
+                    total = g.Count()
+                })
+                .ToListAsync();
+
+            return Ok(new
+            {
+                areas,
+                ubicaciones,
+                modalidades,
+                clasificaciones
+            });
+        }
 
         [Authorize(Roles = Administrador + ",Empresa,Graduado")]
         [HttpGet("{id:int}")]

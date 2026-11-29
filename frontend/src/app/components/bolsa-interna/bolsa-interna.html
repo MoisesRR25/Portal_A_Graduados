@@ -308,7 +308,8 @@
             <select
               id="bolsa-area"
               class="filter-select"
-              [(ngModel)]="areaSeleccionada"
+              [ngModel]="areaSeleccionada"
+              (ngModelChange)="areaSeleccionada = $event; aplicarFiltros()"
             >
 
               <option value="">
@@ -340,7 +341,8 @@
             <select
               id="bolsa-ubicacion"
               class="filter-select"
-              [(ngModel)]="ubicacionSeleccionada"
+              [ngModel]="ubicacionSeleccionada"
+              (ngModelChange)="ubicacionSeleccionada = $event; aplicarFiltros()"
             >
 
               <option value="">
@@ -376,6 +378,7 @@
               type="number"
               placeholder="Ej. 500"
               [(ngModel)]="salarioMinimoFiltro"
+              (change)="aplicarFiltros()"
               min="0"
               step="0.01"
               aria-describedby="bolsa-ayuda-salario"
@@ -400,6 +403,7 @@
               type="number"
               placeholder="Ej. 1000"
               [(ngModel)]="salarioMaximoFiltro"
+              (change)="aplicarFiltros()"
               min="0"
               step="0.01"
               aria-describedby="bolsa-ayuda-salario"
@@ -546,7 +550,7 @@
                 <strong>
                   {{ ofertasFiltradas.length }}
                 </strong>
-                de {{ ofertas.length }}
+                de {{ totalOfertasServidor }}
                 oportunidades disponibles
               }
             </small>
@@ -554,7 +558,8 @@
             <select
               class="sort-select"
               aria-label="Ordenar ofertas"
-              [(ngModel)]="ordenSeleccionado"
+              [ngModel]="ordenSeleccionado"
+              (ngModelChange)="ordenSeleccionado = $event; aplicarFiltros()"
             >
 
               <option value="recientes">
@@ -725,8 +730,48 @@
             </div>
           }
 
+          @if (!cargando && totalOfertasServidor > 0) {
+            <div class="results-meta-row">
+
+              <button
+                type="button"
+                class="btn-search-primary"
+                [disabled]="pagina <= 1"
+                (click)="irAPagina(pagina - 1)"
+              >
+                ‹ Anterior
+              </button>
+
+              <small>
+                Página {{ pagina }} de {{ totalPaginas }}
+                ({{ totalOfertasServidor }} resultados)
+              </small>
+
+              <button
+                type="button"
+                class="btn-search-primary"
+                [disabled]="pagina >= totalPaginas"
+                (click)="irAPagina(pagina + 1)"
+              >
+                Siguiente ›
+              </button>
+
+              <select
+                class="sort-select"
+                aria-label="Ofertas por página"
+                [ngModel]="tamano"
+                (ngModelChange)="cambiarTamano($event)"
+              >
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="20">20</option>
+                <option [ngValue]="50">50</option>
+              </select>
+
+            </div>
+          }
+
           <p class="bolsa-aclaracion">
-            La compatibilidad se calcula según las habilidades registradas en tu perfil profesional.
+            La compatibilidad se calcula según tu área profesional y las habilidades registradas en tu perfil.
           </p>
 
         </div>
@@ -971,7 +1016,9 @@
           <!-- CONFIRMACIÓN DE POSTULACIÓN YA REGISTRADA -->
           <p class="bolsa-confirmacion" role="status">
 
-            ✓ Ya estás postulado a esta oferta.
+            {{ obtenerPostulacion(oferta.idOferta)?.estado === 'Retirada'
+              ? 'Retiraste tu postulación a esta oferta.'
+              : 'Ya estás postulado a esta oferta.' }}
 
           </p>
 
@@ -1075,7 +1122,7 @@
             {{ enviandoPostulacion
               ? 'Enviando postulación...'
               : estaPostulada(oferta.idOferta)
-                ? 'Postulación enviada'
+                ? 'Postulación registrada'
                 : 'Postularme ahora' }}
 
           </button>

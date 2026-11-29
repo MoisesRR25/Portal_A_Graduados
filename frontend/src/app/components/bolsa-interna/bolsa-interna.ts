@@ -1,14 +1,14 @@
-import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, Subscription } from 'rxjs';
 import { Graduado } from '../../models/graduado.model';
 import { Habilidad, Oferta } from '../../models/oferta.model';
 import { Postulacion } from '../../models/postulacion.model';
 import { AuthService } from '../../services/auth.service';
 import { CvService } from '../../services/cv.service';
 import { GraduadosService } from '../../services/graduados.service';
-import { OfertasService } from '../../services/ofertas.service';
+import { FiltrosDisponibles, OfertasService } from '../../services/ofertas.service';
 import { PostulacionesService } from '../../services/postulaciones.service';
 import { ReportesService } from '../../services/reportes.service';
 
@@ -27,7 +27,7 @@ export interface OfertaVista extends Oferta {
   templateUrl: './bolsa-interna.html',
   styleUrl: './bolsa-interna.css'
 })
-export class BolsaInterna implements OnInit {
+export class BolsaInterna implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly ofertasService = inject(OfertasService);
   private readonly graduadosService = inject(GraduadosService);
@@ -59,6 +59,38 @@ export class BolsaInterna implements OnInit {
   pagina = 1;
   tamano = 20;
   totalOfertasServidor = 0;
+
+  private cargaOfertas?: Subscription;
+
+  filtrosReales: FiltrosDisponibles = {
+    areas: [],
+    ubicaciones: [],
+    modalidades: [],
+    clasificaciones: []
+  };
+
+  get totalPaginas(): number {
+    return Math.max(
+      1, Math.ceil(this.totalOfertasServidor / this.tamano)
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.cargaOfertas?.unsubscribe();
+  }
+
+  irAPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginas) return;
+    this.cargarDatos(pagina, this.tamano);
+  }
+
+  cambiarTamano(tamano: number): void {
+    this.cargarDatos(1, Number(tamano));
+  }
+
+  aplicarFiltros(): void {
+    this.cargarDatos(1, this.tamano);
+  }
 
   // Filtros de búsqueda
   textoBusqueda = '';
@@ -107,19 +139,43 @@ export class BolsaInterna implements OnInit {
   }
 
   cargarDatos(pagina = this.pagina, tamano = this.tamano): void {
+    this.cargaOfertas?.unsubscribe();
+
     this.pagina = pagina;
     this.tamano = tamano;
+
+    if (this.errorFiltroSalarial) {
+      this.ofertas = [];
+      this.totalOfertasServidor = 0;
+      this.cargando = false;
+      this.cdr.markForCheck();
+      return;
+    }
+
     this.cargando = true;
     this.errorGeneral = '';
 
-    forkJoin({
+    this.cargaOfertas = forkJoin({
       perfil: this.graduadosService
         .obtener(this.idGraduado)
         .pipe(catchError(() => of(null))),
       ofertasResp: this.ofertasService.listar({
         pagina: this.pagina,
-        tamano: this.tamano
+        tamano: this.tamano,
+        busqueda: this.busquedaAplicada,
+        area: this.areaSeleccionada,
+        ubicacion: this.ubicacionSeleccionada,
+        modalidades: this.modalidadesSeleccionadas
+          .map(m => m === 'Híbrido' ? 'Hibrido' : m)
+          .join(','),
+        clasificaciones: this.clasificacionesSeleccionadas.join(','),
+        idsHabilidades: this.habilidadesSeleccionadas.join(','),
+        salarioMinimo: this.salarioMinimoFiltro,
+        salarioMaximo: this.salarioMaximoFiltro,
+        orden: this.ordenSeleccionado,
+        vigentes: true
       }),
+      filtros: this.ofertasService.filtrosDisponibles(),
       catalogoResp: this.ofertasService
         .catalogoHabilidades(1, 100)
         .pipe(catchError(() => of(null))),
@@ -128,7 +184,8 @@ export class BolsaInterna implements OnInit {
         .pipe(catchError(() => of(null)))
     })
       .pipe(
-        switchMap(({ perfil, ofertasResp, catalogoResp, postulacionesResp }) => {
+        switchMap(({ perfil, ofertasResp, catalogoResp, postulacionesResp, filtros }) => {
+          this.filtrosReales = filtros;
           if (perfil) {
             this.graduado = perfil.graduado;
             this.habilidadesGraduado = new Set(
@@ -204,7 +261,11 @@ export class BolsaInterna implements OnInit {
       const coincidencias = habilidades.filter(h =>
         this.habilidadesGraduado.has(h.idHabilidad)
       ).length;
-      compatibilidad = Math.round((coincidencias / habilidades.length) * 100);
+      compatibilidad =
+        oferta.area.trim().toLowerCase() ===
+        (this.graduado?.areaTrabajo ?? '').trim().toLowerCase()
+          ? Math.round((coincidencias / habilidades.length) * 100)
+          : 0;
     }
 
     return {
@@ -229,36 +290,34 @@ export class BolsaInterna implements OnInit {
     return ruta.split(/[\\/]/).pop() || 'CV_Graduado.pdf';
   }
 
+  private valoresUnicos(valores: string[]): string[] {
+    const resultado = new Map<string, string>();
+
+    for (const valor of valores) {
+      const clave = this.normalizar(valor);
+      if (clave && !resultado.has(clave)) {
+        resultado.set(clave, valor);
+      }
+    }
+
+    return [...resultado.values()];
+  }
+
   get areas(): string[] {
-    const base = [
-      'Desarrollo de Software',
-      'Bases de Datos',
-      'QA y Testing',
-      'Soporte Técnico'
-    ];
-    const deOfertas = this.ofertas.map(o => o.area).filter(Boolean);
-    return Array.from(new Set([...base, ...deOfertas]));
+    return this.valoresUnicos(this.filtrosReales.areas);
   }
 
   get ubicaciones(): string[] {
-    const base = [
-      'San Salvador',
-      'Antiguo Cuscatlán',
-      'La Libertad',
-      'Soyapango',
-      'Santa Ana',
-      'San Miguel'
-    ];
-    const deOfertas = this.ofertas.map(o => o.ubicacion).filter(Boolean);
-    return Array.from(new Set([...base, ...deOfertas]));
+    return this.valoresUnicos(this.filtrosReales.ubicaciones);
   }
 
   get clasificaciones(): string[] {
-    const base = ['Recién graduados', 'Sin experiencia', 'Pasantía'];
-    const deOfertas = this.ofertas
-      .map(o => o.clasificacionOportunidad)
-      .filter(Boolean);
-    return Array.from(new Set([...base, ...deOfertas]));
+    return this.valoresUnicos([
+      'Recién graduados',
+      'Sin experiencia',
+      'Pasantía',
+      ...this.filtrosReales.clasificaciones.map(c => c.valor)
+    ]);
   }
 
   // Normalizar texto para comparaciones
@@ -314,119 +373,13 @@ export class BolsaInterna implements OnInit {
     return '';
   }
 
-  private coincideSalario(oferta: OfertaVista): boolean {
-    const minimo = this.salarioMinimoFiltro ?? null;
-    const maximo = this.salarioMaximoFiltro ?? null;
-
-    if (minimo === null && maximo === null) {
-      return true;
-    }
-
-    if (!oferta.rangoSalarial) {
-      return false;
-    }
-
-    const coincidencias = oferta.rangoSalarial.match(/\d+(?:[.,]\d+)?/g);
-    if (!coincidencias || coincidencias.length === 0) {
-      return false;
-    }
-
-    const numeros = coincidencias
-      .map(n => Number(n.replace(',', '.')))
-      .filter(n => Number.isFinite(n));
-
-    if (numeros.length === 0) {
-      return false;
-    }
-
-    const minOferta = numeros[0];
-    const maxOferta = numeros.length >= 2 ? numeros[1] : numeros[0];
-
-    const cumpleMinimo = minimo === null || maxOferta >= minimo;
-    const cumpleMaximo = maximo === null || minOferta <= maximo;
-
-    return cumpleMinimo && cumpleMaximo;
-  }
-
-  // Filtrar y ordenar ofertas
   get ofertasFiltradas(): OfertaVista[] {
-    if (this.errorFiltroSalarial) {
-      return [];
-    }
-
-    const busqueda = this.normalizar(this.busquedaAplicada);
-
-    return this.ofertas
-      .filter(oferta => {
-        const contenido = this.normalizar(
-          [
-            oferta.cargo,
-            oferta.nombreEmpresa,
-            oferta.area,
-            oferta.ubicacion,
-            oferta.modalidad,
-            oferta.descripcionCorta,
-            ...oferta.habilidades.map(h => h.nombreHabilidad)
-          ].join(' ')
-        );
-
-        const coincideTexto = !busqueda || contenido.includes(busqueda);
-
-        const coincideArea =
-          !this.areaSeleccionada ||
-          this.normalizar(oferta.area) === this.normalizar(this.areaSeleccionada);
-
-        const coincideUbicacion =
-          !this.ubicacionSeleccionada ||
-          this.normalizar(oferta.ubicacion) ===
-            this.normalizar(this.ubicacionSeleccionada);
-
-        const coincideModalidad =
-          this.modalidadesSeleccionadas.length === 0 ||
-          this.modalidadesSeleccionadas.some(
-            m => this.normalizar(m) === this.normalizar(oferta.modalidad)
-          );
-
-        const coincideClasificacion =
-          this.clasificacionesSeleccionadas.length === 0 ||
-          this.clasificacionesSeleccionadas.some(
-            c =>
-              this.normalizar(c) ===
-              this.normalizar(oferta.clasificacionOportunidad)
-          );
-
-        const coincideHabilidad =
-          this.habilidadesSeleccionadas.length === 0 ||
-          this.habilidadesSeleccionadas.every(idHab =>
-            oferta.habilidades.some(h => h.idHabilidad === idHab)
-          );
-
-        return (
-          coincideTexto &&
-          coincideArea &&
-          coincideUbicacion &&
-          coincideModalidad &&
-          coincideClasificacion &&
-          coincideHabilidad &&
-          this.coincideSalario(oferta)
-        );
-      })
-      .sort((a, b) => {
-        if (this.ordenSeleccionado === 'compatibilidad') {
-          return (
-            (b.compatibilidad ?? -1) - (a.compatibilidad ?? -1) ||
-            b.idOferta - a.idOferta
-          );
-        }
-        return (
-          Date.parse(b.fechaPublicacion) - Date.parse(a.fechaPublicacion) ||
-          b.idOferta - a.idOferta
-        );
-      });
+    return this.errorFiltroSalarial ? [] : this.ofertas;
   }
 
   buscar(): void {
     this.busquedaAplicada = this.textoBusqueda.trim();
+    this.aplicarFiltros();
   }
 
   limpiarFiltros(): void {
@@ -440,42 +393,46 @@ export class BolsaInterna implements OnInit {
     this.ordenSeleccionado = 'recientes';
     this.salarioMinimoFiltro = null;
     this.salarioMaximoFiltro = null;
+    this.aplicarFiltros();
   }
 
   alternarModalidad(modalidad: string): void {
-    this.modalidadesSeleccionadas = this.modalidadesSeleccionadas.includes(modalidad)
-      ? this.modalidadesSeleccionadas.filter(v => v !== modalidad)
-      : [...this.modalidadesSeleccionadas, modalidad];
+    this.modalidadesSeleccionadas =
+      this.modalidadesSeleccionadas.includes(modalidad)
+        ? this.modalidadesSeleccionadas.filter(v => v !== modalidad)
+        : [...this.modalidadesSeleccionadas, modalidad];
+
+    this.aplicarFiltros();
   }
 
   alternarClasificacion(clasificacion: string): void {
-    this.clasificacionesSeleccionadas = this.clasificacionesSeleccionadas.includes(
-      clasificacion
-    )
-      ? this.clasificacionesSeleccionadas.filter(v => v !== clasificacion)
-      : [...this.clasificacionesSeleccionadas, clasificacion];
+    this.clasificacionesSeleccionadas =
+      this.clasificacionesSeleccionadas.includes(clasificacion)
+        ? this.clasificacionesSeleccionadas.filter(v => v !== clasificacion)
+        : [...this.clasificacionesSeleccionadas, clasificacion];
+
+    this.aplicarFiltros();
   }
 
   alternarHabilidad(idHabilidad: number): void {
-    this.habilidadesSeleccionadas = this.habilidadesSeleccionadas.includes(
-      idHabilidad
-    )
-      ? this.habilidadesSeleccionadas.filter(id => id !== idHabilidad)
-      : [...this.habilidadesSeleccionadas, idHabilidad];
+    this.habilidadesSeleccionadas =
+      this.habilidadesSeleccionadas.includes(idHabilidad)
+        ? this.habilidadesSeleccionadas.filter(id => id !== idHabilidad)
+        : [...this.habilidadesSeleccionadas, idHabilidad];
+
+    this.aplicarFiltros();
   }
 
   contarModalidad(modalidad: string): number {
-    return this.ofertas.filter(
-      o => this.normalizar(o.modalidad) === this.normalizar(modalidad)
-    ).length;
+    return this.filtrosReales.modalidades
+      .filter(m => this.normalizar(m.valor) === this.normalizar(modalidad))
+      .reduce((total, m) => total + m.total, 0);
   }
 
   contarClasificacion(clasificacion: string): number {
-    return this.ofertas.filter(
-      o =>
-        this.normalizar(o.clasificacionOportunidad) ===
-        this.normalizar(clasificacion)
-    ).length;
+    return this.filtrosReales.clasificaciones
+      .filter(c => this.normalizar(c.valor) === this.normalizar(clasificacion))
+      .reduce((total, c) => total + c.total, 0);
   }
 
   // Favoritos locales

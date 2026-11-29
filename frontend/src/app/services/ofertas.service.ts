@@ -5,6 +5,13 @@ import { API_URL } from './api.config';
 import { AuthService } from './auth.service';
 import { Oferta, OfertaDetalle, OfertaEdicion, Habilidad } from '../models/oferta.model';
 
+export interface FiltrosDisponibles {
+  areas: string[];
+  ubicaciones: string[];
+  modalidades: { valor: string; total: number }[];
+  clasificaciones: { valor: string; total: number }[];
+}
+
 export interface FiltrosOfertas {
   pagina?: number;
   tamano?: number;
@@ -55,6 +62,12 @@ export class OfertasService {
       params,
       observe: 'response'
     });
+  }
+
+  filtrosDisponibles(): Observable<FiltrosDisponibles> {
+    return this.http.get<FiltrosDisponibles>(
+      `${this.url}/filtros`
+    );
   }
 
   detalle(id: number): Observable<OfertaDetalle> {
