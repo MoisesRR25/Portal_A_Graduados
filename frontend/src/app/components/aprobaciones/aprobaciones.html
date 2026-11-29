@@ -793,16 +793,32 @@
                 Correo: {{ codigoActivacion.correo }}
               </p>
 
-              <label for="codigoGenerado">
-                Código de activación
-              </label>
+              @if (codigoActivacion.codigo) {
 
-              <textarea
-                id="codigoGenerado"
-                rows="2"
-                readonly
-                [value]="codigoActivacion.codigo"
-              ></textarea>
+                <p>
+                  No se realizó el envío automático.
+                  Entrega el código de forma privada.
+                </p>
+
+                <label for="codigoGenerado">
+                  Código de activación
+                </label>
+
+                <textarea
+                  id="codigoGenerado"
+                  rows="2"
+                  readonly
+                  [value]="codigoActivacion.codigo"
+                ></textarea>
+
+              } @else {
+
+                <p role="status">
+                  Código enviado correctamente
+                  al correo registrado del graduado.
+                </p>
+
+              }
 
               <p>
                 Validez: {{ codigoActivacion.horasValidez }}

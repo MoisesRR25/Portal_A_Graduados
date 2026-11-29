@@ -15,6 +15,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
+      Correo__Host: "mailpit"
+      Correo__Puerto: "1025"
 
       ConnectionStrings__PortalGraduados: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
 
@@ -81,7 +83,23 @@ services:
 
     restart: "no"
 
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    container_name: portal-graduados-mailpit
+
+    ports:
+      - "127.0.0.1:8025:8025"
+
+    environment:
+      MP_DATABASE: /data/mailpit.db
+
+    volumes:
+      - mailpit_data:/data
+
+    restart: "no"
+
 volumes:
+  mailpit_data:
   postgres_data:
   pgadmin_data:
   cv_data:

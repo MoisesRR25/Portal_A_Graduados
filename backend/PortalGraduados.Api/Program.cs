@@ -265,6 +265,13 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddHostedService<
     PortalGraduados.Api.Services.CierreOfertasService>();
 
+if (builder.Environment.IsDevelopment() &&
+    builder.Configuration["Correo:Host"] == "mailpit")
+{
+    builder.Services.AddHostedService<
+        PortalGraduados.Api.Services.CorreoNotificacionesService>();
+}
+
 var app = builder.Build();
 
 // ==========================================

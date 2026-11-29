@@ -166,11 +166,75 @@ public class ActivacionController : ControllerBase
 
         await transaccion.CommitAsync();
 
+        bool correoEnviado = false;
+
+        var config = HttpContext.RequestServices
+            .GetRequiredService<IConfiguration>();
+
+        var entorno = HttpContext.RequestServices
+            .GetRequiredService<IWebHostEnvironment>();
+
+        if (entorno.IsDevelopment() &&
+            config["Correo:Host"] == "mailpit")
+        {
+            try
+            {
+                using var mensajeCorreo =
+                    new System.Net.Mail.MailMessage(
+                        "portal@portal.example",
+                        graduado.Usuario.Correo,
+                        "Activa tu cuenta - Portal de Graduados UES",
+                        "Portal de Graduados - UES\n\n" +
+                        "Hola, " + graduado.Nombres + ".\n\n" +
+                        "Tu codigo de activacion es:\n\n" +
+                        codigo + "\n\n" +
+                        "Validez: 24 horas.\n\n" +
+                        "Ingresa al portal y selecciona " +
+                        "Activar mi cuenta.\n\n" +
+                        "No compartas este codigo."
+                    );
+
+                mensajeCorreo.SubjectEncoding = Encoding.UTF8;
+                mensajeCorreo.BodyEncoding = Encoding.UTF8;
+
+                using var smtp =
+                    new System.Net.Mail.SmtpClient(
+                        "mailpit",
+                        config.GetValue<int>(
+                            "Correo:Puerto", 1025)
+                    );
+
+                smtp.EnableSsl = false;
+
+                using var limite =
+                    new CancellationTokenSource(
+                        TimeSpan.FromSeconds(10));
+
+                await smtp.SendMailAsync(
+                    mensajeCorreo,
+                    limite.Token);
+
+                correoEnviado = true;
+            }
+            catch (Exception)
+            {
+                HttpContext.RequestServices
+                    .GetRequiredService<
+                        ILogger<ActivacionController>>()
+                    .LogWarning(
+                        "No se pudo enviar el codigo al graduado {Id}.",
+                        id);
+            }
+        }
+
         return Ok(new
         {
-            mensaje = "Codigo de activacion generado.",
+            correoEnviado,
+            mensaje = correoEnviado
+                ? "Codigo enviado al correo registrado."
+                : "Codigo generado para entrega privada.",
             correo = graduado.Usuario.Correo,
-            codigo,
+            codigo = correoEnviado ? "" : codigo,
             horasValidez = 24
         });
     }
