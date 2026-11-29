@@ -36,6 +36,8 @@ namespace PortalGraduados.Api.DTOs
         public string RazonSocial { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El telefono de contacto es obligatorio.")]
+        [RegularExpression(@"\A(?=(?:[^0-9]*[0-9]){8,15}[^0-9]*\z)\+?[0-9 ()-]+\z",
+            ErrorMessage = "El telefono debe contener entre 8 y 15 digitos validos.")]
         [StringLength(20, MinimumLength = 8,
             ErrorMessage = "El telefono debe tener entre 8 y 20 caracteres.")]
         public string TelefonoContacto { get; set; } = string.Empty;
@@ -53,6 +55,8 @@ namespace PortalGraduados.Api.DTOs
         public string RazonSocial { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El telefono de contacto es obligatorio.")]
+        [RegularExpression(@"\A(?=(?:[^0-9]*[0-9]){8,15}[^0-9]*\z)\+?[0-9 ()-]+\z",
+            ErrorMessage = "El telefono debe contener entre 8 y 15 digitos validos.")]
         [StringLength(20, MinimumLength = 8,
             ErrorMessage = "El telefono debe tener entre 8 y 20 caracteres.")]
         public string TelefonoContacto { get; set; } = string.Empty;

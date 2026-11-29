@@ -28,7 +28,7 @@ namespace PortalGraduados.Api.DTOs
     }
 
     // Datos editables de la oferta (no incluye empresa, estado ni fecha de publicacion)
-    public class OfertaActualizarDto
+    public class OfertaActualizarDto : IValidatableObject
     {
         [Required(ErrorMessage = "El cargo es obligatorio.")]
         [StringLength(150, MinimumLength = 2,
@@ -75,6 +75,51 @@ namespace PortalGraduados.Api.DTOs
 
         [Required(ErrorMessage = "La fecha de cierre es obligatoria.")]
         public DateTime? FechaCierre { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(
+            ValidationContext validationContext)
+        {
+            // El salario puede omitirse.
+            // En ese caso la oferta requiere revision.
+
+            if (string.IsNullOrWhiteSpace(RangoSalarial))
+                yield break;
+
+            var rango = RangoSalarial.Trim();
+
+            var coincidencia =
+                System.Text.RegularExpressions.Regex.Match(
+                    rango,
+                    @"\A\$([0-9]+(?:\.[0-9]{1,2})?)\s*-\s*\$([0-9]+(?:\.[0-9]{1,2})?)\z"
+                );
+
+            var cultura =
+                System.Globalization.CultureInfo.InvariantCulture;
+
+            var estilo =
+                System.Globalization.NumberStyles.AllowDecimalPoint;
+
+            if (!coincidencia.Success ||
+                !decimal.TryParse(
+                    coincidencia.Groups[1].Value,
+                    estilo,
+                    cultura,
+                    out decimal minimo) ||
+                !decimal.TryParse(
+                    coincidencia.Groups[2].Value,
+                    estilo,
+                    cultura,
+                    out decimal maximo) ||
+                minimo < 0.01m ||
+                maximo < 0.01m ||
+                minimo > maximo)
+            {
+                yield return new ValidationResult(
+                    "El rango salarial debe ser positivo, valido y ordenado. Ejemplo: $500.00 - $900.00.",
+                    new[] { nameof(RangoSalarial) }
+                );
+            }
+        }
     }
 
     // Publicar: los mismos datos mas la empresa que publica
@@ -95,10 +140,10 @@ namespace PortalGraduados.Api.DTOs
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (Aprobada == false && string.IsNullOrWhiteSpace(Motivo))
+            if (Aprobada == false && (Motivo?.Trim().Length ?? 0) < 10)
             {
                 yield return new ValidationResult(
-                    "Debe indicar el motivo del rechazo.",
+                    "El motivo del rechazo debe contener al menos 10 caracteres.",
                     new[] { nameof(Motivo) });
             }
         }

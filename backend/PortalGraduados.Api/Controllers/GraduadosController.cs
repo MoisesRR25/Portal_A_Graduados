@@ -677,7 +677,7 @@ namespace PortalGraduados.Api.Controllers
             graduado.EstadoLaboral = dto.EstadoLaboral.Trim();
             graduado.AreaTrabajo = dto.AreaTrabajo.Trim();
             graduado.Ubicacion = dto.Ubicacion.Trim();
-            graduado.CvAdjunto = NullSiVacio(dto.CvAdjunto);
+            // El CV se modifica exclusivamente mediante CvController.
             graduado.PortafolioEnlace =
                 NullSiVacio(dto.PortafolioEnlace);
         }
