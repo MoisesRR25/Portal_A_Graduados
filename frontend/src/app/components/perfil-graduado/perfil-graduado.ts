@@ -1,30 +1,36 @@
-
-import { isPlatformBrowser } from '@angular/common';
-import { Component, HostListener, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import {
+  Experiencia,
+  ExperienciaDto,
+  Graduado,
+  GraduadoPerfilActualizar,
+  Proyecto,
+  ProyectoDto
+} from '../../models/graduado.model';
+import { Habilidad } from '../../models/oferta.model';
+import { AuthService } from '../../services/auth.service';
+import { CvService } from '../../services/cv.service';
+import { GraduadosService } from '../../services/graduados.service';
+import { OfertasService } from '../../services/ofertas.service';
 
-type TipoExperiencia = 'Experiencia' | 'Proyecto';
+type TipoRegistro = 'Experiencia' | 'Proyecto';
 
-interface DatosPerfil {
-  nombre: string;
-  correo: string;
-  telefono: string;
-  ubicacion: string;
-  biografia: string;
-  estadoAcademico: string;
-  anioGraduacion: string;
-  estadoLaboral: string;
-  portafolio: string;
-  linkedin: string;
-}
-
-interface Experiencia {
+interface FormularioItem {
   id: number;
-  tipo: TipoExperiencia;
-  titulo: string;
-  entidad: string;
-  periodo: string;
+  tipo: TipoRegistro;
+  // Campos de Experiencia
+  cargo: string;
+  empresa: string;
+  fechaInicio: string;
+  fechaFin: string;
+  // Campos de Proyecto
+  nombreProyecto: string;
+  tecnologiasUtilizadas: string;
+  urlProyecto: string;
+  // Compartido
   descripcion: string;
 }
 
@@ -35,18 +41,34 @@ interface Experiencia {
   styleUrl: './perfil-graduado.css'
 })
 export class PerfilGraduado implements OnInit {
-  private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly clave = 'portal-graduados-perfil-demo-v1';
+  private authService = inject(AuthService);
+  private graduadosService = inject(GraduadosService);
+  private ofertasService = inject(OfertasService);
+  private cvService = inject(CvService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+
+  idGraduado = 0;
+  graduado: Graduado | null = null;
 
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
+
+  cargando = true;
+  guardandoPerfil = false;
+  subiendoCv = false;
+  descargandoCv = false;
+  guardandoItem = false;
+  guardandoHabilidad = false;
+
   cambiosPendientes = false;
   mensaje = '';
   errorFormulario = '';
+  errorArchivo = '';
 
-  readonly ubicaciones = ['San Salvador', 'San Miguel', 'Santa Ana'];
-  readonly anios = ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018'];
+  anios: number[] = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+  readonly estadosAcademicos = ['Graduado', 'Egresado'];
   readonly estadosLaborales = [
     'Empleado en TI',
     'Fuera de TI',
@@ -55,132 +77,140 @@ export class PerfilGraduado implements OnInit {
     'Estudiando'
   ];
 
-  // Datos originales de demostración.
-  perfil: DatosPerfil = {
-    nombre: 'Carlos Eduardo Martínez López',
-    correo: 'carlos.martinez@gmail.com',
-    telefono: '+503 7777-1234',
-    ubicacion: 'San Salvador',
-    biografia: 'Desarrollador frontend con interés en crear productos digitales accesibles y de alto impacto.',
+  perfil: GraduadoPerfilActualizar = {
+    nombres: '',
+    apellidos: '',
+    telefono: '',
+    anioGraduacion: 2024,
     estadoAcademico: 'Graduado',
-    anioGraduacion: '2023',
-    estadoLaboral: 'Empleado en TI',
-    portafolio: 'carlosmartinez.dev',
-    linkedin: 'linkedin.com/in/cmartinez'
+    estadoLaboral: 'Buscando empleo',
+    areaTrabajo: '',
+    ubicacion: '',
+    portafolioEnlace: ''
   };
 
-  experiencias: Experiencia[] = [
-    {
-      id: 1,
-      tipo: 'Experiencia',
-      titulo: 'Desarrollador Frontend Junior',
-      entidad: 'Soluciones Digitales SV · Tiempo completo',
-      periodo: 'Enero 2024 - Actualidad',
-      descripcion: 'Desarrollo de interfaces web responsivas y mantenimiento de plataformas internas.'
-    },
-    {
-      id: 2,
-      tipo: 'Proyecto',
-      titulo: 'Plataforma de gestión académica',
-      entidad: 'Proyecto personal',
-      periodo: '2023',
-      descripcion: 'Aplicación web para seguimiento de actividades y calificaciones.'
-    }
-  ];
-
-  habilidades = [
-    'React', 'TypeScript', 'JavaScript',
-    'HTML & CSS', 'Git', 'Figma'
-  ];
+  experiencias: Experiencia[] = [];
+  proyectos: Proyecto[] = [];
+  habilidades: Habilidad[] = [];
+  catalogoHabilidades: Habilidad[] = [];
 
   editandoHabilidades = false;
-  nuevaHabilidad = '';
+  idHabilidadSeleccionada: number | null = null;
   errorHabilidad = '';
 
-  modalExperienciaAbierto = false;
-  experienciaFormulario: Experiencia = this.experienciaVacia();
-  errorExperiencia = '';
+  modalItemAbierto = false;
+  itemFormulario: FormularioItem = this.itemVacio();
+  errorItem = '';
   confirmarEliminacion = false;
 
-  fotoVistaPrevia: string | null = null;
-  cvArchivo: File | null = null;
-  errorArchivo = '';
-
-  // Recuperar datos guardados en esta pestaña.
   ngOnInit(): void {
-    if (!this.navegador) return;
-
-    try {
-      const guardado = sessionStorage.getItem(this.clave);
-      if (!guardado) return;
-
-      const datos = JSON.parse(guardado) as {
-        perfil?: DatosPerfil;
-        experiencias?: Experiencia[];
-        habilidades?: string[];
-      };
-
-      if (datos.perfil && typeof datos.perfil.nombre === 'string') {
-        this.perfil = { ...this.perfil, ...datos.perfil };
-      }
-
-      if (Array.isArray(datos.experiencias)) {
-        this.experiencias = datos.experiencias.filter(
-          e => e && typeof e.titulo === 'string' &&
-          typeof e.entidad === 'string'
-        );
-      }
-
-      if (Array.isArray(datos.habilidades)) {
-        this.habilidades = datos.habilidades.filter(
-          h => typeof h === 'string'
-        );
-      }
-    } catch {
-      // Si hay datos locales dañados, mantener los originales.
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idGraduado) {
+      this.router.navigate(['/login']);
+      return;
     }
+
+    this.idGraduado = sesion.usuario.idGraduado;
+    this.cargarDatos();
+  }
+
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorFormulario = '';
+
+    forkJoin({
+      detalle: this.graduadosService.obtener(this.idGraduado),
+      experiencias: this.graduadosService
+        .listarExperiencias(this.idGraduado)
+        .pipe(catchError(() => of([] as Experiencia[]))),
+      proyectos: this.graduadosService
+        .listarProyectos(this.idGraduado)
+        .pipe(catchError(() => of([] as Proyecto[]))),
+      catalogo: this.ofertasService
+        .catalogoHabilidades()
+        .pipe(catchError(() => of([] as Habilidad[])))
+    }).subscribe({
+      next: ({ detalle, experiencias, proyectos, catalogo }) => {
+        const g = detalle.graduado;
+        this.graduado = g;
+        this.habilidades = detalle.habilidades ?? [];
+        this.experiencias = experiencias;
+        this.proyectos = proyectos;
+        this.catalogoHabilidades = catalogo;
+
+        if (g.anioGraduacion && !this.anios.includes(g.anioGraduacion)) {
+          this.anios = [g.anioGraduacion, ...this.anios].sort((a, b) => b - a);
+        }
+
+        this.perfil = {
+          nombres: g.nombres ?? '',
+          apellidos: g.apellidos ?? '',
+          telefono: g.telefono ?? '',
+          anioGraduacion: g.anioGraduacion ?? 2024,
+          estadoAcademico: g.estadoAcademico ?? 'Graduado',
+          estadoLaboral: g.estadoLaboral ?? 'Buscando empleo',
+          areaTrabajo: g.areaTrabajo ?? '',
+          ubicacion: g.ubicacion ?? '',
+          portafolioEnlace: g.portafolioEnlace ?? ''
+        };
+
+        this.cambiosPendientes = false;
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorFormulario =
+          e.error?.mensaje || 'No se pudo cargar la información del perfil.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   get nombreVisible(): string {
-    const partes = this.perfil.nombre.trim().split(/\s+/).filter(Boolean);
-
-    if (partes.length >= 3) {
-      return `${partes[0]} ${partes[partes.length - 2]}`;
-    }
-
-    return partes.slice(0, 2).join(' ') || 'Graduado';
+    const primerNombre = this.perfil.nombres.trim().split(/\s+/)[0] || '';
+    const primerApellido = this.perfil.apellidos.trim().split(/\s+/)[0] || '';
+    const combinado = `${primerNombre} ${primerApellido}`.trim();
+    return combinado || 'Graduado';
   }
 
   get iniciales(): string {
-    const partes = this.perfil.nombre.trim().split(/\s+/).filter(Boolean);
+    const n = this.perfil.nombres.trim()[0] || '';
+    const a = this.perfil.apellidos.trim()[0] || '';
+    return (n + a).toUpperCase() || 'GR';
+  }
 
-    if (partes.length >= 3) {
-      return (partes[0][0] + partes[partes.length - 2][0]).toUpperCase();
-    }
+  get cvNombreActual(): string {
+    const ruta = this.graduado?.cvAdjunto;
+    if (!ruta) return '';
+    return ruta.split(/[\\/]/).pop() || 'CV_Graduado.pdf';
+  }
 
-    if (partes.length >= 2) {
-      return (partes[0][0] + partes[1][0]).toUpperCase();
-    }
-
-    return (partes[0]?.slice(0, 2) || 'GR').toUpperCase();
+  get habilidadesDisponibles(): Habilidad[] {
+    const asignadas = new Set(this.habilidades.map(h => h.idHabilidad));
+    return this.catalogoHabilidades.filter(h => !asignadas.has(h.idHabilidad));
   }
 
   get porcentajePerfil(): number {
-    const campos = Object.values(this.perfil);
+    const campos = [
+      this.perfil.nombres,
+      this.perfil.apellidos,
+      this.perfil.telefono,
+      this.perfil.ubicacion,
+      this.perfil.estadoAcademico,
+      this.perfil.estadoLaboral,
+      this.perfil.areaTrabajo,
+      this.perfil.portafolioEnlace ?? '',
+      this.graduado?.cvAdjunto ?? ''
+    ];
 
-    const completados = campos.filter(
-      valor => typeof valor === 'string' && valor.trim()
-    ).length;
-
+    const completados = campos.filter(v => typeof v === 'string' && v.trim()).length;
     const extras =
       Number(this.experiencias.length > 0) +
-      Number(this.habilidades.length > 0) +
-      Number(!!this.fotoVistaPrevia) +
-      Number(!!this.cvArchivo);
+      Number(this.proyectos.length > 0) +
+      Number(this.habilidades.length > 0);
 
-    return Math.round(
-      ((completados + extras) / (campos.length + 4)) * 100
-    );
+    return Math.round(((completados + extras) / (campos.length + 3)) * 100);
   }
 
   marcarPendiente(): void {
@@ -189,17 +219,19 @@ export class PerfilGraduado implements OnInit {
     this.errorFormulario = '';
   }
 
-  // Validar y guardar únicamente en el navegador.
   guardarCambios(): void {
-    const { nombre, correo, telefono } = this.perfil;
+    if (this.guardandoPerfil || !this.idGraduado) return;
 
-    if (!nombre.trim() || !correo.trim() || !telefono.trim()) {
-      this.errorFormulario = 'Completa el nombre, el correo y el teléfono.';
-      return;
-    }
+    const nombres = this.perfil.nombres.trim().replace(/\s+/g, ' ');
+    const apellidos = this.perfil.apellidos.trim().replace(/\s+/g, ' ');
+    const telefono = this.perfil.telefono.trim();
+    const areaTrabajo = this.perfil.areaTrabajo.trim().replace(/\s+/g, ' ');
+    const ubicacion = this.perfil.ubicacion.trim().replace(/\s+/g, ' ');
+    const portafolio = (this.perfil.portafolioEnlace ?? '').trim();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
-      this.errorFormulario = 'Escribe un correo electrónico válido.';
+    if (!nombres || !apellidos || !telefono || !areaTrabajo || !ubicacion) {
+      this.errorFormulario =
+        'Completa nombres, apellidos, teléfono, área de trabajo y ubicación.';
       return;
     }
 
@@ -212,193 +244,399 @@ export class PerfilGraduado implements OnInit {
       return;
     }
 
+    const payload: GraduadoPerfilActualizar = {
+      nombres,
+      apellidos,
+      telefono,
+      anioGraduacion: Number(this.perfil.anioGraduacion),
+      estadoAcademico: this.perfil.estadoAcademico,
+      estadoLaboral: this.perfil.estadoLaboral,
+      areaTrabajo,
+      ubicacion,
+      portafolioEnlace: portafolio ? portafolio : null
+    };
+
+    this.guardandoPerfil = true;
     this.errorFormulario = '';
-    if (!this.navegador) return;
+    this.mensaje = '';
 
-    try {
-      sessionStorage.setItem(
-        this.clave,
-        JSON.stringify({
-          perfil: this.perfil,
-          experiencias: this.experiencias,
-          habilidades: this.habilidades
-        })
-      );
-
-      this.cambiosPendientes = false;
-      this.mensaje =
-        'Datos guardados solo en esta pestaña (demostración). No se enviaron a la API.';
-    } catch {
-      this.errorFormulario =
-        'El navegador no permitió guardar los datos locales.';
-    }
+    this.graduadosService.actualizar(this.idGraduado, payload).subscribe({
+      next: (actualizado) => {
+        this.graduado = actualizado;
+        this.perfil = {
+          ...payload,
+          portafolioEnlace: actualizado.portafolioEnlace ?? ''
+        };
+        this.cambiosPendientes = false;
+        this.guardandoPerfil = false;
+        this.mensaje = 'Los cambios de tu perfil se guardaron correctamente.';
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.guardandoPerfil = false;
+        this.errorFormulario =
+          e.error?.mensaje || 'No se pudieron guardar los cambios en el perfil.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
-  // Agregar o editar experiencia.
-  private experienciaVacia(): Experiencia {
+  // EXPERIENCIAS Y PROYECTOS
+  private itemVacio(tipo: TipoRegistro = 'Experiencia'): FormularioItem {
     return {
       id: 0,
-      tipo: 'Experiencia',
-      titulo: '',
-      entidad: '',
-      periodo: '',
+      tipo,
+      cargo: '',
+      empresa: '',
+      fechaInicio: '',
+      fechaFin: '',
+      nombreProyecto: '',
+      tecnologiasUtilizadas: '',
+      urlProyecto: '',
       descripcion: ''
     };
   }
 
   agregarExperiencia(): void {
-    this.experienciaFormulario = this.experienciaVacia();
-    this.errorExperiencia = '';
+    this.itemFormulario = this.itemVacio('Experiencia');
+    this.errorItem = '';
     this.confirmarEliminacion = false;
-    this.modalExperienciaAbierto = true;
+    this.modalItemAbierto = true;
   }
 
-  editarExperiencia(experiencia: Experiencia): void {
-    this.experienciaFormulario = { ...experiencia };
-    this.errorExperiencia = '';
-    this.confirmarEliminacion = false;
-    this.modalExperienciaAbierto = true;
-  }
-
-  guardarExperiencia(): void {
-    const experiencia = {
-      ...this.experienciaFormulario,
-      titulo: this.experienciaFormulario.titulo.trim(),
-      entidad: this.experienciaFormulario.entidad.trim(),
-      periodo: this.experienciaFormulario.periodo.trim(),
-      descripcion: this.experienciaFormulario.descripcion.trim()
+  editarExperiencia(exp: Experiencia): void {
+    this.itemFormulario = {
+      id: exp.idExperiencia,
+      tipo: 'Experiencia',
+      cargo: exp.cargo,
+      empresa: exp.empresa,
+      fechaInicio: exp.fechaInicio,
+      fechaFin: exp.fechaFin ?? '',
+      nombreProyecto: '',
+      tecnologiasUtilizadas: '',
+      urlProyecto: '',
+      descripcion: exp.descripcion
     };
-
-    if (!experiencia.titulo || !experiencia.entidad || !experiencia.periodo) {
-      this.errorExperiencia =
-        'Completa el título, la empresa o proyecto y el período.';
-      return;
-    }
-
-    if (experiencia.id === 0) {
-      const nuevoId = Math.max(
-        0, ...this.experiencias.map(e => e.id)
-      ) + 1;
-
-      this.experiencias = [
-        ...this.experiencias,
-        { ...experiencia, id: nuevoId }
-      ];
-    } else {
-      this.experiencias = this.experiencias.map(
-        e => e.id === experiencia.id ? experiencia : e
-      );
-    }
-
-    this.cerrarExperiencia();
-    this.marcarPendiente();
+    this.errorItem = '';
+    this.confirmarEliminacion = false;
+    this.modalItemAbierto = true;
   }
 
-  eliminarExperiencia(): void {
-    if (this.experienciaFormulario.id === 0) return;
+  editarProyecto(proy: Proyecto): void {
+    this.itemFormulario = {
+      id: proy.idProyecto,
+      tipo: 'Proyecto',
+      cargo: '',
+      empresa: '',
+      fechaInicio: '',
+      fechaFin: '',
+      nombreProyecto: proy.nombreProyecto,
+      tecnologiasUtilizadas: proy.tecnologiasUtilizadas,
+      urlProyecto: proy.urlProyecto ?? '',
+      descripcion: proy.descripcion
+    };
+    this.errorItem = '';
+    this.confirmarEliminacion = false;
+    this.modalItemAbierto = true;
+  }
+
+  guardarItem(): void {
+    if (this.guardandoItem) return;
+    this.errorItem = '';
+
+    if (this.itemFormulario.tipo === 'Experiencia') {
+      const cargo = this.itemFormulario.cargo.trim();
+      const empresa = this.itemFormulario.empresa.trim();
+      const fechaInicio = this.itemFormulario.fechaInicio.trim();
+      const fechaFin = this.itemFormulario.fechaFin.trim();
+      const descripcion = this.itemFormulario.descripcion.trim();
+
+      if (!cargo || !empresa || !fechaInicio || !descripcion) {
+        this.errorItem =
+          'Completa el cargo, la empresa, la fecha de inicio y la descripción.';
+        return;
+      }
+
+      const dto: ExperienciaDto = {
+        cargo,
+        empresa,
+        fechaInicio,
+        fechaFin: fechaFin ? fechaFin : null,
+        descripcion
+      };
+
+      this.guardandoItem = true;
+      const peticion =
+        this.itemFormulario.id === 0
+          ? this.graduadosService.crearExperiencia(this.idGraduado, dto)
+          : this.graduadosService.actualizarExperiencia(
+              this.idGraduado,
+              this.itemFormulario.id,
+              dto
+            );
+
+      peticion.subscribe({
+        next: (guardada) => {
+          if (this.itemFormulario.id === 0) {
+            this.experiencias = [...this.experiencias, guardada];
+          } else {
+            this.experiencias = this.experiencias.map(e =>
+              e.idExperiencia === guardada.idExperiencia ? guardada : e
+            );
+          }
+          this.guardandoItem = false;
+          this.mensaje = 'Experiencia guardada correctamente.';
+          this.cerrarItem();
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.guardandoItem = false;
+          this.errorItem =
+            e.error?.mensaje || 'No se pudo guardar la experiencia.';
+          this.cdr.markForCheck();
+        }
+      });
+    } else {
+      const nombreProyecto = this.itemFormulario.nombreProyecto.trim();
+      const tecnologiasUtilizadas = this.itemFormulario.tecnologiasUtilizadas.trim();
+      const urlProyecto = this.itemFormulario.urlProyecto.trim();
+      const descripcion = this.itemFormulario.descripcion.trim();
+
+      if (!nombreProyecto || !tecnologiasUtilizadas || !descripcion) {
+        this.errorItem =
+          'Completa el nombre del proyecto, las tecnologías y la descripción.';
+        return;
+      }
+
+      const dto: ProyectoDto = {
+        nombreProyecto,
+        tecnologiasUtilizadas,
+        urlProyecto: urlProyecto ? urlProyecto : null,
+        descripcion
+      };
+
+      this.guardandoItem = true;
+      const peticion =
+        this.itemFormulario.id === 0
+          ? this.graduadosService.crearProyecto(this.idGraduado, dto)
+          : this.graduadosService.actualizarProyecto(
+              this.idGraduado,
+              this.itemFormulario.id,
+              dto
+            );
+
+      peticion.subscribe({
+        next: (guardado) => {
+          if (this.itemFormulario.id === 0) {
+            this.proyectos = [...this.proyectos, guardado];
+          } else {
+            this.proyectos = this.proyectos.map(p =>
+              p.idProyecto === guardado.idProyecto ? guardado : p
+            );
+          }
+          this.guardandoItem = false;
+          this.mensaje = 'Proyecto guardado correctamente.';
+          this.cerrarItem();
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.guardandoItem = false;
+          this.errorItem =
+            e.error?.mensaje || 'No se pudo guardar el proyecto.';
+          this.cdr.markForCheck();
+        }
+      });
+    }
+  }
+
+  eliminarItem(): void {
+    if (this.itemFormulario.id === 0 || this.guardandoItem) return;
 
     if (!this.confirmarEliminacion) {
       this.confirmarEliminacion = true;
       return;
     }
 
-    this.experiencias = this.experiencias.filter(
-      e => e.id !== this.experienciaFormulario.id
-    );
+    this.guardandoItem = true;
+    const idEliminar = this.itemFormulario.id;
 
-    this.cerrarExperiencia();
-    this.marcarPendiente();
+    if (this.itemFormulario.tipo === 'Experiencia') {
+      this.graduadosService.eliminarExperiencia(this.idGraduado, idEliminar).subscribe({
+        next: () => {
+          this.experiencias = this.experiencias.filter(
+            e => e.idExperiencia !== idEliminar
+          );
+          this.guardandoItem = false;
+          this.mensaje = 'Experiencia eliminada.';
+          this.cerrarItem();
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.guardandoItem = false;
+          this.errorItem =
+            e.error?.mensaje || 'No se pudo eliminar la experiencia.';
+          this.cdr.markForCheck();
+        }
+      });
+    } else {
+      this.graduadosService.eliminarProyecto(this.idGraduado, idEliminar).subscribe({
+        next: () => {
+          this.proyectos = this.proyectos.filter(p => p.idProyecto !== idEliminar);
+          this.guardandoItem = false;
+          this.mensaje = 'Proyecto eliminado.';
+          this.cerrarItem();
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.guardandoItem = false;
+          this.errorItem =
+            e.error?.mensaje || 'No se pudo eliminar el proyecto.';
+          this.cdr.markForCheck();
+        }
+      });
+    }
   }
 
-  cerrarExperiencia(): void {
-    this.modalExperienciaAbierto = false;
+  cerrarItem(): void {
+    this.modalItemAbierto = false;
     this.confirmarEliminacion = false;
+    this.errorItem = '';
   }
 
-  // Habilidades.
+  // HABILIDADES
   agregarHabilidad(): void {
-    const habilidad = this.nuevaHabilidad.trim();
+    if (this.guardandoHabilidad) return;
+    const idHabilidad = Number(this.idHabilidadSeleccionada);
 
-    if (!habilidad || habilidad.length > 30) {
-      this.errorHabilidad =
-        'Escribe una habilidad de 1 a 30 caracteres.';
+    if (!idHabilidad) {
+      this.errorHabilidad = 'Selecciona una habilidad del catálogo.';
       return;
     }
 
-    if (this.habilidades.some(
-      h => h.toLocaleLowerCase('es') === habilidad.toLocaleLowerCase('es')
-    )) {
-      this.errorHabilidad = 'Esa habilidad ya está agregada.';
-      return;
-    }
-
-    this.habilidades = [...this.habilidades, habilidad];
-    this.nuevaHabilidad = '';
-    this.errorHabilidad = '';
-    this.marcarPendiente();
-  }
-
-  quitarHabilidad(habilidad: string): void {
-    this.habilidades = this.habilidades.filter(
-      h => h !== habilidad
+    const habilidadObj = this.catalogoHabilidades.find(
+      h => h.idHabilidad === idHabilidad
     );
-    this.marcarPendiente();
-  }
+    if (!habilidadObj) return;
 
-  // Seleccionar foto para vista previa (sin subirla).
-  seleccionarFoto(evento: Event): void {
-    const input = evento.target as HTMLInputElement;
-    const archivo = input.files?.[0];
-    input.value = '';
+    this.guardandoHabilidad = true;
+    this.errorHabilidad = '';
 
-    if (!archivo) return;
-
-    if (
-      !['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type) ||
-      archivo.size > 2 * 1024 * 1024
-    ) {
-      this.errorArchivo =
-        'La foto debe ser JPG, PNG o WebP y pesar como máximo 2 MB.';
-      return;
-    }
-
-    const lector = new FileReader();
-
-    lector.onload = () => {
-      if (typeof lector.result === 'string') {
-        this.fotoVistaPrevia = lector.result;
-        this.errorArchivo = '';
-        this.marcarPendiente();
+    this.graduadosService.asignarHabilidad(this.idGraduado, idHabilidad).subscribe({
+      next: () => {
+        this.habilidades = [...this.habilidades, habilidadObj];
+        this.idHabilidadSeleccionada = null;
+        this.guardandoHabilidad = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.guardandoHabilidad = false;
+        this.errorHabilidad =
+          e.error?.mensaje || 'No se pudo asignar la habilidad.';
+        this.cdr.markForCheck();
       }
-    };
-
-    lector.readAsDataURL(archivo);
+    });
   }
 
-  // Seleccionar CV (sin enviarlo).
+  quitarHabilidad(habilidad: Habilidad): void {
+    if (this.guardandoHabilidad) return;
+    this.guardandoHabilidad = true;
+    this.errorHabilidad = '';
+
+    this.graduadosService
+      .quitarHabilidad(this.idGraduado, habilidad.idHabilidad)
+      .subscribe({
+        next: () => {
+          this.habilidades = this.habilidades.filter(
+            h => h.idHabilidad !== habilidad.idHabilidad
+          );
+          this.guardandoHabilidad = false;
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.guardandoHabilidad = false;
+          this.errorHabilidad =
+            e.error?.mensaje || 'No se pudo quitar la habilidad.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  // CURRÍCULUM EN PDF
   seleccionarCv(evento: Event): void {
     const input = evento.target as HTMLInputElement;
     const archivo = input.files?.[0];
     input.value = '';
 
-    if (!archivo) return;
+    if (!archivo || this.subiendoCv) return;
 
     if (
-      !(archivo.type === 'application/pdf' ||
-        archivo.name.toLowerCase().endsWith('.pdf')) ||
+      !(
+        archivo.type === 'application/pdf' ||
+        archivo.name.toLowerCase().endsWith('.pdf')
+      ) ||
       archivo.size > 5 * 1024 * 1024
     ) {
       this.errorArchivo =
-        'El CV debe ser PDF y pesar como máximo 5 MB.';
+        'El CV debe estar en formato PDF y pesar como máximo 5 MB.';
       return;
     }
 
-    this.cvArchivo = archivo;
+    this.subiendoCv = true;
     this.errorArchivo = '';
-    this.marcarPendiente();
+    this.mensaje = '';
+
+    this.cvService.subir(archivo).subscribe({
+      next: (resp) => {
+        if (this.graduado) {
+          this.graduado = {
+            ...this.graduado,
+            cvAdjunto: resp.cvAdjunto || archivo.name
+          };
+        }
+        this.subiendoCv = false;
+        this.mensaje =
+          resp.mensaje || 'Tu currículum en PDF se subió correctamente.';
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.subiendoCv = false;
+        this.errorArchivo =
+          e.error?.mensaje || 'No se pudo subir el archivo PDF.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
-  // Menú y ventanas.
+  descargarCv(): void {
+    if (this.descargandoCv || !this.graduado?.cvAdjunto) return;
+    this.descargandoCv = true;
+    this.errorArchivo = '';
+
+    this.cvService.descargarPropio().subscribe({
+      next: (blob) => {
+        this.cvService.guardarBlobComoArchivo(
+          blob,
+          this.cvNombreActual || 'cv.pdf'
+        );
+        this.descargandoCv = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.descargandoCv = false;
+        this.errorArchivo =
+          e.error?.mensaje || 'No se pudo descargar el currículum.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  // MENÚ, SESIÓN Y VENTANAS
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
+  }
+
   alternarMenu(): void {
     this.menuAbierto = !this.menuAbierto;
     this.notificacionesAbiertas = false;
@@ -426,7 +664,7 @@ export class PerfilGraduado implements OnInit {
   cerrarConEscape(): void {
     this.cerrarMenu();
     this.notificacionesAbiertas = false;
-    this.cerrarExperiencia();
+    this.cerrarItem();
     this.cerrarSeguridad();
   }
 }

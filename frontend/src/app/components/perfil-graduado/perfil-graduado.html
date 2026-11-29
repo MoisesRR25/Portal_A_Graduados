@@ -1,4 +1,3 @@
-
 <div class="dashboard-layout">
 
   <!-- MENÚ DEL GRADUADO -->
@@ -42,8 +41,10 @@
           🔒 Acceso y seguridad
         </button>
 
-        <a routerLink="/" class="nav-item text-red"
-           (click)="cerrarMenu()">🚪 Cerrar sesión</a>
+        <button type="button" class="nav-item perfil-nav-button text-red"
+                (click)="cerrarSesion()">
+          🚪 Cerrar sesión
+        </button>
       </nav>
 
       <div class="sidebar-footer-card">
@@ -80,7 +81,7 @@
           @if (notificacionesAbiertas) {
             <div class="perfil-notif-panel">
               <strong>Notificaciones</strong>
-              <p>No hay notificaciones reales en esta demostración.</p>
+              <p>Consulta tus avisos recientes desde el panel de notificaciones.</p>
             </div>
           }
         </div>
@@ -103,17 +104,17 @@
         </div>
 
         <button type="button" class="btn-save-changes"
+                [disabled]="cargando || guardandoPerfil"
                 (click)="guardarCambios()">
-          ✓ Guardar cambios
+          {{ guardandoPerfil ? 'Guardando...' : '✓ Guardar cambios' }}
         </button>
       </div>
 
-      <p class="perfil-aviso-demo">
-        <strong>Modo demostración:</strong>
-        guardar conserva los datos de texto en esta pestaña mediante el navegador.
-        No se envían a la API; la foto y el CV solo se previsualizan
-        o seleccionan localmente.
-      </p>
+      @if (cargando) {
+        <p class="perfil-pendiente" role="status">
+          Cargando información de tu perfil...
+        </p>
+      }
 
       @if (errorFormulario) {
         <p class="perfil-mensaje error" role="alert">
@@ -153,23 +154,31 @@
 
             <div class="form-row-2">
               <div class="input-group">
-                <label for="perfil-nombre">Nombre completo *</label>
-                <input id="perfil-nombre" type="text"
+                <label for="perfil-nombres">Nombres *</label>
+                <input id="perfil-nombres" type="text"
                        class="input-control" maxlength="100" required
-                       [(ngModel)]="perfil.nombre"
+                       [(ngModel)]="perfil.nombres"
                        (ngModelChange)="marcarPendiente()">
               </div>
 
               <div class="input-group">
-                <label for="perfil-correo">Correo electrónico *</label>
-                <input id="perfil-correo" type="email"
-                       class="input-control" maxlength="120" required
-                       [(ngModel)]="perfil.correo"
+                <label for="perfil-apellidos">Apellidos *</label>
+                <input id="perfil-apellidos" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.apellidos"
                        (ngModelChange)="marcarPendiente()">
               </div>
             </div>
 
             <div class="form-row-2">
+              <div class="input-group">
+                <label for="perfil-correo">Correo electrónico</label>
+                <input id="perfil-correo" type="email"
+                       class="input-control"
+                       [value]="graduado?.correo || ''"
+                       disabled>
+              </div>
+
               <div class="input-group">
                 <label for="perfil-telefono">Teléfono *</label>
                 <input id="perfil-telefono" type="tel"
@@ -177,28 +186,24 @@
                        [(ngModel)]="perfil.telefono"
                        (ngModelChange)="marcarPendiente()">
               </div>
-
-              <div class="input-group">
-                <label for="perfil-ubicacion">Ubicación</label>
-                <select id="perfil-ubicacion" class="input-control"
-                        [(ngModel)]="perfil.ubicacion"
-                        (ngModelChange)="marcarPendiente()">
-                  @for (ubicacion of ubicaciones; track ubicacion) {
-                    <option [value]="ubicacion">
-                      {{ ubicacion }}
-                    </option>
-                  }
-                </select>
-              </div>
             </div>
 
-            <div class="input-group">
-              <label for="perfil-bio">Biografía profesional</label>
-              <textarea id="perfil-bio"
-                        class="input-control textarea-control"
-                        maxlength="600" rows="3"
-                        [(ngModel)]="perfil.biografia"
-                        (ngModelChange)="marcarPendiente()"></textarea>
+            <div class="form-row-2">
+              <div class="input-group">
+                <label for="perfil-ubicacion">Ubicación *</label>
+                <input id="perfil-ubicacion" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.ubicacion"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+
+              <div class="input-group">
+                <label for="perfil-area">Área de trabajo o especialidad *</label>
+                <input id="perfil-area" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.areaTrabajo"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
             </div>
           </section>
 
@@ -215,8 +220,9 @@
                 <select id="perfil-academico" class="input-control"
                         [(ngModel)]="perfil.estadoAcademico"
                         (ngModelChange)="marcarPendiente()">
-                  <option value="Graduado">Graduado</option>
-                  <option value="Egresado">Egresado</option>
+                  @for (estado of estadosAcademicos; track estado) {
+                    <option [value]="estado">{{ estado }}</option>
+                  }
                 </select>
               </div>
 
@@ -226,7 +232,7 @@
                         [(ngModel)]="perfil.anioGraduacion"
                         (ngModelChange)="marcarPendiente()">
                   @for (anio of anios; track anio) {
-                    <option [value]="anio">{{ anio }}</option>
+                    <option [ngValue]="anio">{{ anio }}</option>
                   }
                 </select>
               </div>
@@ -249,7 +255,7 @@
             </div>
           </section>
 
-          <!-- EXPERIENCIAS -->
+          <!-- EXPERIENCIAS Y PROYECTOS -->
           <section class="card form-section-card">
             <div class="section-card-title-action">
               <div>
@@ -263,30 +269,51 @@
               </button>
             </div>
 
-            @for (experiencia of experiencias; track experiencia.id) {
+            @for (exp of experiencias; track exp.idExperiencia) {
               <div class="experience-item">
-                <div class="exp-icon"
-                     [class.sv]="experiencia.tipo === 'Experiencia'"
-                     [class.pf]="experiencia.tipo === 'Proyecto'">
-                  {{ experiencia.tipo === 'Experiencia' ? 'SV' : 'PF' }}
-                </div>
+                <div class="exp-icon sv">SV</div>
 
                 <div class="exp-details">
-                  <h4>{{ experiencia.titulo }}</h4>
-                  <p class="company-sub">{{ experiencia.entidad }}</p>
-                  <small class="date-sub">{{ experiencia.periodo }}</small>
-                  <p class="exp-desc">{{ experiencia.descripcion }}</p>
+                  <h4>{{ exp.cargo }}</h4>
+                  <p class="company-sub">{{ exp.empresa }}</p>
+                  <small class="date-sub">
+                    {{ exp.fechaInicio }} — {{ exp.fechaFin || 'Actualidad' }}
+                  </small>
+                  <p class="exp-desc">{{ exp.descripcion }}</p>
                 </div>
 
                 <button type="button" class="btn-edit-icon"
-                        [attr.aria-label]="'Editar ' + experiencia.titulo"
-                        (click)="editarExperiencia(experiencia)">
+                        [attr.aria-label]="'Editar ' + exp.cargo"
+                        (click)="editarExperiencia(exp)">
                   ✏️
                 </button>
               </div>
-            } @empty {
+            }
+
+            @for (proy of proyectos; track proy.idProyecto) {
+              <div class="experience-item">
+                <div class="exp-icon pf">PF</div>
+
+                <div class="exp-details">
+                  <h4>{{ proy.nombreProyecto }}</h4>
+                  <p class="company-sub">{{ proy.tecnologiasUtilizadas }}</p>
+                  @if (proy.urlProyecto) {
+                    <small class="date-sub">{{ proy.urlProyecto }}</small>
+                  }
+                  <p class="exp-desc">{{ proy.descripcion }}</p>
+                </div>
+
+                <button type="button" class="btn-edit-icon"
+                        [attr.aria-label]="'Editar ' + proy.nombreProyecto"
+                        (click)="editarProyecto(proy)">
+                  ✏️
+                </button>
+              </div>
+            }
+
+            @if (experiencias.length === 0 && proyectos.length === 0) {
               <p class="perfil-texto-secundario">
-                No hay experiencias registradas. Usa «+ Agregar».
+                No hay experiencias ni proyectos registrados. Usa «+ Agregar».
               </p>
             }
           </section>
@@ -298,38 +325,20 @@
           <!-- TARJETA DEL GRADUADO -->
           <section class="card profile-user-card">
             <div class="avatar-large-container">
-
-              @if (fotoVistaPrevia) {
-                <img class="avatar-large perfil-foto"
-                     [src]="fotoVistaPrevia"
-                     alt="Foto de perfil seleccionada">
-              } @else {
-                <span class="avatar-large">{{ iniciales }}</span>
-              }
-
-              <button type="button" class="edit-avatar-badge"
-                      (click)="fotoInput.click()"
-                      aria-label="Seleccionar foto de perfil">
-                ✏️
-              </button>
-
-              <input #fotoInput type="file" class="perfil-input-oculto"
-                     accept="image/png,image/jpeg,image/webp"
-                     (change)="seleccionarFoto($event)"
-                     aria-label="Seleccionar foto JPG, PNG o WebP">
+              <span class="avatar-large">{{ iniciales }}</span>
             </div>
 
             <h3>{{ nombreVisible }}</h3>
-            <p class="user-role-title">Desarrollador Frontend</p>
+            <p class="user-role-title">{{ perfil.areaTrabajo || 'Ingeniería de Sistemas' }}</p>
 
             <div class="verified-badge-pill">
-              ✓ {{ perfil.estadoAcademico }} (demo)
+              {{ graduado?.verificado ? '✓ Cuenta verificada' : '⏳ Pendiente de verificación' }}
             </div>
 
             <div class="profile-completion-box">
               <div class="comp-flex">
                 <span class="comp-num">{{ porcentajePerfil }}%</span>
-                <small>Perfil completo (estimación)</small>
+                <small>Perfil completo</small>
               </div>
 
               <div class="progress-bar-bg">
@@ -337,7 +346,9 @@
                      [style.width.%]="porcentajePerfil"></div>
               </div>
 
-              <small>La foto y el CV no se guardan en el servidor.</small>
+              @if (graduado?.carnet) {
+                <small>Carnet: {{ graduado?.carnet }}</small>
+              }
             </div>
           </section>
 
@@ -355,13 +366,14 @@
             </div>
 
             <div class="tags-container">
-              @for (habilidad of habilidades; track habilidad) {
+              @for (habilidad of habilidades; track habilidad.idHabilidad) {
                 <span class="perfil-tag">
-                  {{ habilidad }}
+                  {{ habilidad.nombreHabilidad }}
 
                   @if (editandoHabilidades) {
                     <button type="button" class="perfil-quitar-tag"
-                            [attr.aria-label]="'Eliminar ' + habilidad"
+                            [disabled]="guardandoHabilidad"
+                            [attr.aria-label]="'Eliminar ' + habilidad.nombreHabilidad"
                             (click)="quitarHabilidad(habilidad)">
                       ×
                     </button>
@@ -379,14 +391,22 @@
 
             @if (editandoHabilidades) {
               <div class="perfil-agregar-habilidad">
-                <input type="text" class="input-control"
-                       placeholder="Nueva habilidad" maxlength="30"
-                       aria-label="Nueva habilidad"
-                       [(ngModel)]="nuevaHabilidad"
-                       (keydown.enter)="agregarHabilidad()">
+                <select class="input-control"
+                        aria-label="Seleccionar habilidad"
+                        [(ngModel)]="idHabilidadSeleccionada">
+                  <option [ngValue]="null">Selecciona una habilidad...</option>
+                  @for (hab of habilidadesDisponibles; track hab.idHabilidad) {
+                    <option [ngValue]="hab.idHabilidad">
+                      {{ hab.nombreHabilidad }} ({{ hab.categoria }})
+                    </option>
+                  }
+                </select>
 
                 <button type="button" class="btn-add-item"
-                        (click)="agregarHabilidad()">Agregar</button>
+                        [disabled]="guardandoHabilidad || !idHabilidadSeleccionada"
+                        (click)="agregarHabilidad()">
+                  Agregar
+                </button>
               </div>
 
               @if (errorHabilidad) {
@@ -402,18 +422,11 @@
             <h3>Enlaces y documentos</h3>
 
             <div class="link-item-group">
-              <label for="perfil-portafolio">Portafolio</label>
-              <input id="perfil-portafolio" type="text"
+              <label for="perfil-portafolio">Portafolio o LinkedIn</label>
+              <input id="perfil-portafolio" type="url"
                      class="input-control" maxlength="200"
-                     [(ngModel)]="perfil.portafolio"
-                     (ngModelChange)="marcarPendiente()">
-            </div>
-
-            <div class="link-item-group">
-              <label for="perfil-linkedin">LinkedIn</label>
-              <input id="perfil-linkedin" type="text"
-                     class="input-control" maxlength="200"
-                     [(ngModel)]="perfil.linkedin"
+                     placeholder="https://github.com/usuario"
+                     [(ngModel)]="perfil.portafolioEnlace"
                      (ngModelChange)="marcarPendiente()">
             </div>
 
@@ -423,20 +436,32 @@
 
                 <div>
                   <strong>
-                    {{ cvArchivo ? cvArchivo.name : 'CV_Carlos_Martinez.pdf' }}
+                    {{ cvNombreActual || 'Sin currículum adjunto' }}
                   </strong>
 
                   <small>
-                    {{ cvArchivo
-                      ? 'Seleccionado localmente (sin subir)'
-                      : 'Nombre de ejemplo; ningún archivo adjunto' }}
+                    {{ subiendoCv
+                      ? 'Subiendo archivo PDF...'
+                      : cvNombreActual
+                        ? 'PDF guardado en el servidor'
+                        : 'Sube tu CV en formato PDF (máx. 5 MB)' }}
                   </small>
                 </div>
               </div>
 
+              @if (cvNombreActual) {
+                <button type="button" class="btn-upload-icon"
+                        [disabled]="descargandoCv"
+                        (click)="descargarCv()"
+                        aria-label="Descargar currículum en PDF">
+                  📥
+                </button>
+              }
+
               <button type="button" class="btn-upload-icon"
+                      [disabled]="subiendoCv"
                       (click)="cvInput.click()"
-                      aria-label="Seleccionar currículum en PDF">
+                      aria-label="Subir currículum en PDF">
                 📤
               </button>
 
@@ -453,10 +478,10 @@
     </div>
   </main>
 
-  <!-- VENTANA PARA AGREGAR O EDITAR EXPERIENCIAS -->
-  @if (modalExperienciaAbierto) {
+  <!-- VENTANA PARA AGREGAR O EDITAR EXPERIENCIAS / PROYECTOS -->
+  @if (modalItemAbierto) {
     <div class="perfil-modal-fondo"
-         (click)="cerrarExperiencia()">
+         (click)="cerrarItem()">
 
       <section class="perfil-modal"
                role="dialog" aria-modal="true"
@@ -465,72 +490,105 @@
 
         <div class="perfil-modal-cabecera">
           <h2 id="perfil-modal-titulo">
-            {{ experienciaFormulario.id ? 'Editar' : 'Agregar' }}
-            experiencia o proyecto
+            {{ itemFormulario.id ? 'Editar' : 'Agregar' }}
+            {{ itemFormulario.tipo === 'Experiencia' ? 'experiencia laboral' : 'proyecto' }}
           </h2>
 
           <button type="button" class="perfil-cerrar"
                   aria-label="Cerrar"
-                  (click)="cerrarExperiencia()">✕</button>
+                  (click)="cerrarItem()">✕</button>
         </div>
 
         <div class="input-group">
           <label for="exp-tipo">Tipo</label>
           <select id="exp-tipo" class="input-control"
-                  [(ngModel)]="experienciaFormulario.tipo">
+                  [disabled]="itemFormulario.id !== 0"
+                  [(ngModel)]="itemFormulario.tipo">
             <option value="Experiencia">Experiencia laboral</option>
             <option value="Proyecto">Proyecto</option>
           </select>
         </div>
 
-        <div class="input-group">
-          <label for="exp-titulo">Puesto o título *</label>
-          <input id="exp-titulo" type="text"
-                 class="input-control" maxlength="100"
-                 [(ngModel)]="experienciaFormulario.titulo">
-        </div>
+        @if (itemFormulario.tipo === 'Experiencia') {
+          <div class="input-group">
+            <label for="exp-cargo">Cargo o puesto *</label>
+            <input id="exp-cargo" type="text"
+                   class="input-control" maxlength="100"
+                   [(ngModel)]="itemFormulario.cargo">
+          </div>
+
+          <div class="input-group">
+            <label for="exp-empresa">Empresa o institución *</label>
+            <input id="exp-empresa" type="text"
+                   class="input-control" maxlength="120"
+                   [(ngModel)]="itemFormulario.empresa">
+          </div>
+
+          <div class="form-row-2">
+            <div class="input-group">
+              <label for="exp-inicio">Fecha de inicio *</label>
+              <input id="exp-inicio" type="date"
+                     class="input-control"
+                     [(ngModel)]="itemFormulario.fechaInicio">
+            </div>
+
+            <div class="input-group">
+              <label for="exp-fin">Fecha de fin (opcional)</label>
+              <input id="exp-fin" type="date"
+                     class="input-control"
+                     [(ngModel)]="itemFormulario.fechaFin">
+            </div>
+          </div>
+        } @else {
+          <div class="input-group">
+            <label for="proy-nombre">Nombre del proyecto *</label>
+            <input id="proy-nombre" type="text"
+                   class="input-control" maxlength="120"
+                   [(ngModel)]="itemFormulario.nombreProyecto">
+          </div>
+
+          <div class="input-group">
+            <label for="proy-tec">Tecnologías utilizadas *</label>
+            <input id="proy-tec" type="text"
+                   class="input-control" maxlength="200"
+                   placeholder="Ej. Angular, TypeScript, PostgreSQL"
+                   [(ngModel)]="itemFormulario.tecnologiasUtilizadas">
+          </div>
+
+          <div class="input-group">
+            <label for="proy-url">Enlace del proyecto (opcional)</label>
+            <input id="proy-url" type="url"
+                   class="input-control" maxlength="200"
+                   placeholder="https://github.com/usuario/proyecto"
+                   [(ngModel)]="itemFormulario.urlProyecto">
+          </div>
+        }
 
         <div class="input-group">
-          <label for="exp-entidad">
-            Empresa o nombre del proyecto *
-          </label>
-          <input id="exp-entidad" type="text"
-                 class="input-control" maxlength="120"
-                 [(ngModel)]="experienciaFormulario.entidad">
-        </div>
-
-        <div class="input-group">
-          <label for="exp-periodo">Período *</label>
-          <input id="exp-periodo" type="text"
-                 class="input-control" maxlength="80"
-                 placeholder="Ej.: Enero 2024 - Actualidad"
-                 [(ngModel)]="experienciaFormulario.periodo">
-        </div>
-
-        <div class="input-group">
-          <label for="exp-descripcion">Descripción</label>
+          <label for="exp-descripcion">Descripción *</label>
           <textarea id="exp-descripcion"
                     class="input-control textarea-control"
                     rows="3" maxlength="600"
-                    [(ngModel)]="experienciaFormulario.descripcion"></textarea>
+                    [(ngModel)]="itemFormulario.descripcion"></textarea>
         </div>
 
-        @if (errorExperiencia) {
+        @if (errorItem) {
           <p class="perfil-error-corto" role="alert">
-            {{ errorExperiencia }}
+            {{ errorItem }}
           </p>
         }
 
         @if (confirmarEliminacion) {
           <p class="perfil-error-corto">
-            Confirma para eliminar esta experiencia de la lista.
+            Haz clic nuevamente en confirmar para eliminar este registro.
           </p>
         }
 
         <div class="perfil-modal-acciones">
-          @if (experienciaFormulario.id) {
+          @if (itemFormulario.id) {
             <button type="button" class="perfil-boton-peligro"
-                    (click)="eliminarExperiencia()">
+                    [disabled]="guardandoItem"
+                    (click)="eliminarItem()">
               {{ confirmarEliminacion
                 ? 'Confirmar eliminación'
                 : 'Eliminar' }}
@@ -538,13 +596,14 @@
           }
 
           <button type="button" class="btn-add-item"
-                  (click)="cerrarExperiencia()">
+                  (click)="cerrarItem()">
             Cancelar
           </button>
 
           <button type="button" class="btn-save-changes"
-                  (click)="guardarExperiencia()">
-            Guardar en lista
+                  [disabled]="guardandoItem"
+                  (click)="guardarItem()">
+            {{ guardandoItem ? 'Guardando...' : 'Guardar' }}
           </button>
         </div>
       </section>
@@ -572,9 +631,8 @@
         </div>
 
         <p>
-          La gestión de contraseñas, la verificación de correo
-          y las sesiones estarán disponibles cuando se
-          conecte la autenticación real.
+          Sesión iniciada con <strong>{{ graduado?.correo }}</strong>.
+          Si deseas finalizar tu sesión en este dispositivo, usa «Cerrar sesión» en el menú lateral.
         </p>
 
         <div class="perfil-modal-acciones">
