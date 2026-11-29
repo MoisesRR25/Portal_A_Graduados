@@ -1,35 +1,25 @@
-
-import { Component, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-
-type EstadoOferta =
-  | 'Activa'
-  | 'Pendiente'
-  | 'Borrador'
-  | 'Cerrada';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { EstadoOferta, ModalidadApi, Oferta, OfertaEdicion } from '../../models/oferta.model';
+import { Postulacion } from '../../models/postulacion.model';
+import { AuthService } from '../../services/auth.service';
+import { OfertasService } from '../../services/ofertas.service';
+import { PostulacionesService } from '../../services/postulaciones.service';
 
 type FiltroOferta =
   | 'Todas'
-  | 'Activas'
-  | 'Borradores'
-  | 'Pendientes'
-  | 'Cerradas';
+  | 'Publicada'
+  | 'En revision'
+  | 'Aprobada'
+  | 'Rechazada'
+  | 'Cerrada';
 
 type AccionOferta = 'ver' | 'editar' | 'cerrar' | null;
 
-interface OfertaEmpresa {
-  id: number;
-  titulo: string;
-  ubicacion: string;
-  modalidad: string;
-  fecha: string;
-  postulantes: number;
-  estado: EstadoOferta;
-
-  // RANGO SALARIAL OPCIONAL
-  salarioMinimo: number | null;
-  salarioMaximo: number | null;
+export interface OfertaEmpresaVista extends Oferta {
+  postulantesCount: number;
 }
 
 @Component({
@@ -38,169 +28,160 @@ interface OfertaEmpresa {
   templateUrl: './mis-ofertas-empresa.html',
   styleUrl: './mis-ofertas-empresa.css'
 })
-export class MisOfertasEmpresa {
+export class MisOfertasEmpresa implements OnInit {
+  private authService = inject(AuthService);
+  private ofertasService = inject(OfertasService);
+  private postulacionesService = inject(PostulacionesService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  idEmpresa = 0;
+  correoEmpresa = '';
 
   menuAbierto = false;
-
-  // ==========================================
-  // SECCIONES DEL PANEL
-  // ==========================================
-
   vistaSeguridad = false;
   notificacionesAbiertas = false;
   estadoVerificacionAbierto = false;
 
-  // ==========================================
-  // PESTAÑAS
-  // ==========================================
+  cargando = true;
+  cargandoDetalle = false;
+  guardandoEdicion = false;
+  cerrandoOferta = false;
 
   filtroActual: FiltroOferta = 'Todas';
 
-  // ==========================================
-  // VENTANAS DE ACCIONES
-  // ==========================================
-
   accionActual: AccionOferta = null;
-  ofertaSeleccionada: OfertaEmpresa | null = null;
+  ofertaSeleccionada: OfertaEmpresaVista | null = null;
 
-  // ==========================================
-  // EDICIÓN LOCAL
-  // ==========================================
-
-  tituloEdicion = '';
+  // Campos completos de OfertaEdicion
+  cargoEdicion = '';
+  areaEdicion = '';
   ubicacionEdicion = '';
-  modalidadEdicion = '';
+  descripcionCortaEdicion = '';
+  descripcionEdicion = '';
+  requisitosEdicion = '';
+  modalidadEdicion: ModalidadApi = 'Presencial';
+  clasificacionEdicion = '';
+  fechaCierreEdicion = '';
 
-  // Edición del rango salarial
   salarioMinimoEdicion: number | null = null;
   salarioMaximoEdicion: number | null = null;
 
-  // ==========================================
-  // AVISOS
-  // ==========================================
-
   mensajeAccion = '';
+  errorGeneral = '';
   errorEdicion = '';
 
-  // ==========================================
-  // DATOS DE DEMOSTRACIÓN
-  // No proceden de la API ni de PostgreSQL.
-  // ==========================================
+  ofertas: OfertaEmpresaVista[] = [];
+  totalPostulaciones = 0;
 
-  ofertas: OfertaEmpresa[] = [
-    {
-      id: 1,
-      titulo: 'Desarrollador Frontend Jr.',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      fecha: '16 jun. 2025',
-      postulantes: 18,
-      estado: 'Activa',
-      salarioMinimo: 500,
-      salarioMaximo: 800
-    },
-    {
-      id: 2,
-      titulo: 'Analista de soporte técnico',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      fecha: '10 jun. 2025',
-      postulantes: 12,
-      estado: 'Pendiente',
-      salarioMinimo: null,
-      salarioMaximo: null
-    },
-    {
-      id: 3,
-      titulo: 'Pasantía de desarrollo web',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      fecha: '2 jun. 2025',
-      postulantes: 9,
-      estado: 'Activa',
-      salarioMinimo: 200,
-      salarioMaximo: 350
-    },
-    {
-      id: 4,
-      titulo: 'Diseñador UX/UI',
-      ubicacion: 'San Salvador',
-      modalidad: 'Híbrido',
-      fecha: '20 may. 2025',
-      postulantes: 9,
-      estado: 'Cerrada',
-      salarioMinimo: 600,
-      salarioMaximo: 900
+  ngOnInit(): void {
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idEmpresa) {
+      this.router.navigate(['/login']);
+      return;
     }
-  ];
 
-  // ==========================================
-  // CONTADORES LOCALES
-  // ==========================================
+    this.idEmpresa = sesion.usuario.idEmpresa;
+    this.correoEmpresa = sesion.usuario.correo;
+    this.cargarOfertas();
+  }
+
+  cargarOfertas(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
+
+    forkJoin({
+      ofertas: this.ofertasService.listar({ idEmpresa: this.idEmpresa }),
+      postulacionesResp: this.postulacionesService
+        .listar()
+        .pipe(catchError(() => of(null)))
+    }).subscribe({
+      next: ({ ofertas, postulacionesResp }) => {
+        const propias = (ofertas ?? []).filter(
+          o => o.idEmpresa === this.idEmpresa
+        );
+
+        const conteoPorOferta = new Map<number, number>();
+        const postulaciones = postulacionesResp?.body ?? [];
+        const idsPropias = new Set(propias.map(o => o.idOferta));
+
+        let totalDeEmpresa = 0;
+        for (const p of postulaciones) {
+          if (idsPropias.has(p.idOferta)) {
+            totalDeEmpresa++;
+            conteoPorOferta.set(
+              p.idOferta,
+              (conteoPorOferta.get(p.idOferta) ?? 0) + 1
+            );
+          }
+        }
+
+        this.totalPostulaciones = totalDeEmpresa;
+        this.ofertas = propias
+          .map(o => ({
+            ...o,
+            postulantesCount: conteoPorOferta.get(o.idOferta) ?? 0
+          }))
+          .sort(
+            (a, b) =>
+              Date.parse(b.fechaPublicacion) - Date.parse(a.fechaPublicacion) ||
+              b.idOferta - a.idOferta
+          );
+
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje || 'No se pudieron cargar las ofertas de la empresa.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  get nombreEmpresaVisible(): string {
+    const base = this.correoEmpresa.split('@')[0] || 'Empresa';
+    return base.replace(/[._-]+/g, ' ').trim() || 'Empresa';
+  }
+
+  get inicialesEmpresa(): string {
+    const partes = this.nombreEmpresaVisible.split(/\s+/).filter(Boolean);
+    if (partes.length >= 2) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return (partes[0]?.slice(0, 2) || 'EM').toUpperCase();
+  }
 
   get totalOfertas(): number {
     return this.ofertas.length;
   }
 
-  get ofertasActivas(): number {
-    return this.ofertas.filter(
-      oferta => oferta.estado === 'Activa'
-    ).length;
+  get ofertasPublicadas(): number {
+    return this.ofertas.filter(o => o.estado === 'Publicada').length;
   }
 
-  get ofertasBorrador(): number {
-    return this.ofertas.filter(
-      oferta => oferta.estado === 'Borrador'
-    ).length;
+  get ofertasEnRevision(): number {
+    return this.ofertas.filter(o => o.estado === 'En revision').length;
   }
 
-  get ofertasPendientes(): number {
-    return this.ofertas.filter(
-      oferta => oferta.estado === 'Pendiente'
-    ).length;
+  get ofertasAprobadas(): number {
+    return this.ofertas.filter(o => o.estado === 'Aprobada').length;
+  }
+
+  get ofertasRechazadas(): number {
+    return this.ofertas.filter(o => o.estado === 'Rechazada').length;
   }
 
   get ofertasCerradas(): number {
-    return this.ofertas.filter(
-      oferta => oferta.estado === 'Cerrada'
-    ).length;
+    return this.ofertas.filter(o => o.estado === 'Cerrada').length;
   }
 
-  // ==========================================
-  // FILTRADO DE OFERTAS
-  // ==========================================
-
-  get ofertasVisibles(): OfertaEmpresa[] {
-
-    switch (this.filtroActual) {
-
-      case 'Activas':
-        return this.ofertas.filter(
-          oferta => oferta.estado === 'Activa'
-        );
-
-      case 'Borradores':
-        return this.ofertas.filter(
-          oferta => oferta.estado === 'Borrador'
-        );
-
-      case 'Pendientes':
-        return this.ofertas.filter(
-          oferta => oferta.estado === 'Pendiente'
-        );
-
-      case 'Cerradas':
-        return this.ofertas.filter(
-          oferta => oferta.estado === 'Cerrada'
-        );
-
-      default:
-        return this.ofertas;
+  get ofertasVisibles(): OfertaEmpresaVista[] {
+    if (this.filtroActual === 'Todas') {
+      return this.ofertas;
     }
+    return this.ofertas.filter(o => o.estado === this.filtroActual);
   }
 
   cambiarFiltro(filtro: FiltroOferta): void {
@@ -208,14 +189,340 @@ export class MisOfertasEmpresa {
     this.mensajeAccion = '';
   }
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  formatearEstado(estado: EstadoOferta): string {
+    switch (estado) {
+      case 'Publicada':
+        return 'Activa / Publicada';
+      case 'En revision':
+        return 'Pendiente de revisión';
+      case 'Aprobada':
+        return 'Aprobada';
+      case 'Rechazada':
+        return 'Rechazada';
+      case 'Cerrada':
+        return 'Cerrada';
+      default:
+        return estado;
+    }
+  }
+
+  formatearModalidad(modalidad: string): string {
+    const norm = modalidad
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (norm === 'hibrido') return 'Híbrido';
+    if (norm === 'remoto') return 'Remoto';
+    return 'Presencial';
+  }
+
+  private normalizarModalidadApi(modalidad: string): ModalidadApi {
+    const norm = modalidad
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (norm === 'hibrido') return 'Hibrido';
+    if (norm === 'remoto') return 'Remoto';
+    return 'Presencial';
+  }
+
+  formatearFecha(fechaIso: string): string {
+    if (!fechaIso) return 'No disponible';
+    const fecha = new Date(fechaIso);
+    if (Number.isNaN(fecha.getTime())) return fechaIso;
+    return fecha.toLocaleDateString('es-SV', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+
+  private fechaIsoParaInput(fechaIso: string): string {
+    if (!fechaIso) return '';
+    const fecha = new Date(fechaIso);
+    if (Number.isNaN(fecha.getTime())) return fechaIso.slice(0, 10);
+    const yyyy = fecha.getFullYear();
+    const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dd = String(fecha.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  private finDeDiaLocalIso(fechaInput: string): string {
+    const [y, m, d] = fechaInput.split('-').map(Number);
+    if (!y || !m || !d) return fechaInput;
+    return new Date(y, m - 1, d, 23, 59, 59, 999).toISOString();
+  }
+
+  obtenerRangoSalarial(oferta: OfertaEmpresaVista): string {
+    return oferta.rangoSalarial?.trim() || 'No especificado';
+  }
+
+  private parsearSalariosDesdeTexto(rango: string | null): {
+    min: number | null;
+    max: number | null;
+  } {
+    if (!rango) return { min: null, max: null };
+    const nums = rango.match(/\d+(?:[.,]\d+)?/g);
+    if (!nums || nums.length === 0) return { min: null, max: null };
+    const min = Number(nums[0].replace(',', '.'));
+    const max = nums.length >= 2 ? Number(nums[1].replace(',', '.')) : min;
+    return {
+      min: Number.isFinite(min) ? min : null,
+      max: Number.isFinite(max) ? max : null
+    };
+  }
+
+  get errorRangoSalarial(): string {
+    const minimo = this.salarioMinimoEdicion ?? null;
+    const maximo = this.salarioMaximoEdicion ?? null;
+
+    if (minimo === null && maximo === null) {
+      return '';
+    }
+
+    if (minimo === null || maximo === null) {
+      return 'Completa ambos salarios o deja ambos campos vacíos.';
+    }
+
+    if (
+      !Number.isFinite(minimo) ||
+      !Number.isFinite(maximo) ||
+      minimo < 0.01 ||
+      maximo < 0.01
+    ) {
+      return 'Los salarios deben ser iguales o mayores que $0.01.';
+    }
+
+    if (minimo > maximo) {
+      return 'El salario mínimo no puede superar al salario máximo.';
+    }
+
+    if (
+      Math.abs(minimo - Math.round(minimo * 100) / 100) > 0.00000001 ||
+      Math.abs(maximo - Math.round(maximo * 100) / 100) > 0.00000001
+    ) {
+      return 'Los salarios deben tener como máximo dos decimales.';
+    }
+
+    return '';
+  }
+
+  get requiereRevisionPorSalario(): boolean {
+    const minimo = this.salarioMinimoEdicion ?? null;
+    const maximo = this.salarioMaximoEdicion ?? null;
+    return (
+      this.ofertaSeleccionada?.estado === 'Publicada' &&
+      minimo === null &&
+      maximo === null
+    );
+  }
+
+  private cargarCamposEdicion(oferta: Oferta): void {
+    this.cargoEdicion = oferta.cargo ?? '';
+    this.areaEdicion = oferta.area ?? '';
+    this.ubicacionEdicion = oferta.ubicacion ?? '';
+    this.descripcionCortaEdicion = oferta.descripcionCorta ?? '';
+    this.descripcionEdicion = oferta.descripcion ?? '';
+    this.requisitosEdicion = oferta.requisitos ?? '';
+    this.modalidadEdicion = this.normalizarModalidadApi(oferta.modalidad);
+    this.clasificacionEdicion = oferta.clasificacionOportunidad ?? '';
+    this.fechaCierreEdicion = this.fechaIsoParaInput(oferta.fechaCierre);
+
+    const parsed = this.parsearSalariosDesdeTexto(oferta.rangoSalarial);
+    this.salarioMinimoEdicion = parsed.min;
+    this.salarioMaximoEdicion = parsed.max;
+  }
+
+  verOferta(oferta: OfertaEmpresaVista): void {
+    this.ofertaSeleccionada = oferta;
+    this.accionActual = 'ver';
+    this.errorEdicion = '';
+    this.cargandoDetalle = true;
+
+    this.ofertasService.detalle(oferta.idOferta).subscribe({
+      next: (det) => {
+        this.cargandoDetalle = false;
+        if (this.ofertaSeleccionada?.idOferta === oferta.idOferta) {
+          this.ofertaSeleccionada = {
+            ...det.oferta,
+            postulantesCount: oferta.postulantesCount
+          };
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.cargandoDetalle = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  editarOferta(oferta: OfertaEmpresaVista): void {
+    if (oferta.estado === 'Rechazada') return;
+
+    this.ofertaSeleccionada = oferta;
+    this.accionActual = 'editar';
+    this.errorEdicion = '';
+    this.cargarCamposEdicion(oferta);
+    this.cargandoDetalle = true;
+
+    this.ofertasService.detalle(oferta.idOferta).subscribe({
+      next: (det) => {
+        this.cargandoDetalle = false;
+        if (
+          this.ofertaSeleccionada?.idOferta === oferta.idOferta &&
+          this.accionActual === 'editar'
+        ) {
+          const completa: OfertaEmpresaVista = {
+            ...det.oferta,
+            postulantesCount: oferta.postulantesCount
+          };
+          this.ofertaSeleccionada = completa;
+          this.cargarCamposEdicion(completa);
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.cargandoDetalle = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  guardarEdicion(): void {
+    if (
+      this.accionActual !== 'editar' ||
+      !this.ofertaSeleccionada ||
+      this.guardandoEdicion
+    ) {
+      return;
+    }
+
+    this.errorEdicion = '';
+
+    const cargo = this.cargoEdicion.trim();
+    const area = this.areaEdicion.trim();
+    const ubicacion = this.ubicacionEdicion.trim();
+    const descripcionCorta = this.descripcionCortaEdicion.trim();
+    const descripcion = this.descripcionEdicion.trim();
+    const requisitos = this.requisitosEdicion.trim();
+    const clasificacion = this.clasificacionEdicion.trim();
+
+    if (cargo.length < 3 || ubicacion.length < 2 || area.length < 2) {
+      this.errorEdicion =
+        'Completa correctamente el puesto, el área y la ubicación.';
+      return;
+    }
+
+    if (!descripcionCorta || !descripcion || !requisitos) {
+      this.errorEdicion =
+        'Completa la descripción corta, la descripción completa y los requisitos.';
+      return;
+    }
+
+    if (!clasificacion || clasificacion.length > 30) {
+      this.errorEdicion =
+        'Indica una clasificación válida (máximo 30 caracteres).';
+      return;
+    }
+
+    if (!this.fechaCierreEdicion) {
+      this.errorEdicion = 'Selecciona una fecha de cierre.';
+      return;
+    }
+
+    if (this.errorRangoSalarial) {
+      this.errorEdicion = this.errorRangoSalarial;
+      return;
+    }
+
+    const minimo = this.salarioMinimoEdicion ?? null;
+    const maximo = this.salarioMaximoEdicion ?? null;
+    const rangoSalarial =
+      minimo !== null && maximo !== null
+        ? `$${minimo.toFixed(2)} - $${maximo.toFixed(2)}`
+        : null;
+
+    const payload: OfertaEdicion = {
+      cargo,
+      area,
+      ubicacion,
+      descripcionCorta,
+      descripcion,
+      requisitos,
+      rangoSalarial,
+      modalidad: this.normalizarModalidadApi(this.modalidadEdicion),
+      clasificacionOportunidad: clasificacion,
+      fechaCierre: this.finDeDiaLocalIso(this.fechaCierreEdicion)
+    };
+
+    const idOferta = this.ofertaSeleccionada.idOferta;
+    this.guardandoEdicion = true;
+
+    this.ofertasService.editar(idOferta, payload).subscribe({
+      next: () => {
+        this.guardandoEdicion = false;
+        this.cerrarVentana();
+        this.mensajeAccion = 'Oferta actualizada correctamente.';
+        this.cargarOfertas();
+      },
+      error: (e) => {
+        this.guardandoEdicion = false;
+        this.errorEdicion =
+          e.error?.mensaje || 'No se pudieron guardar los cambios de la oferta.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  solicitarCierre(oferta: OfertaEmpresaVista): void {
+    if (oferta.estado === 'Cerrada') return;
+    this.ofertaSeleccionada = oferta;
+    this.accionActual = 'cerrar';
+    this.errorEdicion = '';
+  }
+
+  confirmarCierre(): void {
+    if (
+      this.accionActual !== 'cerrar' ||
+      !this.ofertaSeleccionada ||
+      this.cerrandoOferta
+    ) {
+      return;
+    }
+
+    const idOferta = this.ofertaSeleccionada.idOferta;
+    this.cerrandoOferta = true;
+    this.errorEdicion = '';
+
+    this.ofertasService.cerrar(idOferta).subscribe({
+      next: () => {
+        this.cerrandoOferta = false;
+        this.cerrarVentana();
+        this.mensajeAccion = 'La oferta se cerró correctamente.';
+        this.cargarOfertas();
+      },
+      error: (e) => {
+        this.cerrandoOferta = false;
+        this.errorEdicion =
+          e.error?.mensaje || 'No se pudo cerrar la oferta.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  cerrarVentana(): void {
+    this.accionActual = null;
+    this.ofertaSeleccionada = null;
+    this.errorEdicion = '';
+    this.salarioMinimoEdicion = null;
+    this.salarioMaximoEdicion = null;
+  }
 
   alternarMenu(): void {
-
     this.menuAbierto = !this.menuAbierto;
-
     if (this.menuAbierto) {
       this.cerrarNotificaciones();
     }
@@ -225,390 +532,39 @@ export class MisOfertasEmpresa {
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
   }
 
-  // ==========================================
-  // ACCESO Y SEGURIDAD
-  // ==========================================
-
   mostrarSeguridad(): void {
-
     this.vistaSeguridad = true;
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarVentana();
   }
 
   mostrarOfertas(): void {
-
     this.vistaSeguridad = false;
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
   }
 
-  // ==========================================
-  // ESTADO DE LA CUENTA
-  // ==========================================
-
   alternarEstadoVerificacion(): void {
-
-    this.estadoVerificacionAbierto =
-      !this.estadoVerificacionAbierto;
+    this.estadoVerificacionAbierto = !this.estadoVerificacionAbierto;
   }
 
-  // ==========================================
-  // MOSTRAR RANGO SALARIAL
-  // ==========================================
-
-  obtenerRangoSalarial(oferta: OfertaEmpresa): string {
-
-    if (
-      oferta.salarioMinimo === null ||
-      oferta.salarioMaximo === null
-    ) {
-      return 'No especificado';
-    }
-
-    return '$' + oferta.salarioMinimo.toFixed(2) +
-      ' - $' + oferta.salarioMaximo.toFixed(2);
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
   }
-
-  // ==========================================
-  // VALIDAR RANGO SALARIAL
-  // ==========================================
-
-  get errorRangoSalarial(): string {
-
-    const minimo = this.salarioMinimoEdicion ?? null;
-    const maximo = this.salarioMaximoEdicion ?? null;
-
-    // Ambos vacíos: rango salarial opcional.
-    if (minimo === null && maximo === null) {
-      return '';
-    }
-
-    // Si se ingresa un salario, completar ambos.
-    if (minimo === null || maximo === null) {
-
-      return 'Completa ambos salarios o deja ambos campos vacíos.';
-    }
-
-    // Evitar números inválidos, negativos o cero.
-    if (
-      !Number.isFinite(minimo) ||
-      !Number.isFinite(maximo) ||
-      minimo < 0.01 ||
-      maximo < 0.01
-    ) {
-
-      return 'Los salarios deben ser iguales o mayores que $0.01.';
-    }
-
-    // Validar el orden del rango.
-    if (minimo > maximo) {
-
-      return 'El salario mínimo no puede superar al salario máximo.';
-    }
-
-    // Permitir como máximo dos decimales.
-    if (
-      Math.abs(
-        minimo - Math.round(minimo * 100) / 100
-      ) > 0.00000001 ||
-
-      Math.abs(
-        maximo - Math.round(maximo * 100) / 100
-      ) > 0.00000001
-    ) {
-
-      return 'Los salarios deben tener como máximo dos decimales.';
-    }
-
-    return '';
-  }
-
-  // ==========================================
-  // REVISIÓN ADMINISTRATIVA POR SALARIO
-  // ==========================================
-
-  get requiereRevisionPorSalario(): boolean {
-
-    const minimo = this.salarioMinimoEdicion ?? null;
-    const maximo = this.salarioMaximoEdicion ?? null;
-
-    return (
-      this.ofertaSeleccionada?.estado === 'Activa' &&
-      minimo === null &&
-      maximo === null
-    );
-  }
-
-  // ==========================================
-  // VER OFERTA
-  // ==========================================
-
-  verOferta(oferta: OfertaEmpresa): void {
-
-    this.ofertaSeleccionada = oferta;
-    this.accionActual = 'ver';
-    this.errorEdicion = '';
-  }
-
-  // ==========================================
-  // EDITAR OFERTA
-  // ==========================================
-
-  editarOferta(oferta: OfertaEmpresa): void {
-
-    this.ofertaSeleccionada = oferta;
-    this.accionActual = 'editar';
-    this.errorEdicion = '';
-
-    this.tituloEdicion = oferta.titulo;
-    this.ubicacionEdicion = oferta.ubicacion;
-    this.modalidadEdicion = oferta.modalidad;
-
-    // Recuperar salarios actuales.
-    this.salarioMinimoEdicion =
-      oferta.salarioMinimo ?? null;
-
-    this.salarioMaximoEdicion =
-      oferta.salarioMaximo ?? null;
-  }
-
-  // ==========================================
-  // GUARDAR EDICIÓN
-  // ==========================================
-
-  guardarEdicion(): void {
-
-    if (
-      this.accionActual !== 'editar' ||
-      !this.ofertaSeleccionada
-    ) {
-      return;
-    }
-
-    this.errorEdicion = '';
-
-    const titulo = this.tituloEdicion.trim();
-    const ubicacion = this.ubicacionEdicion.trim();
-
-    // Validar título y ubicación.
-    if (
-      titulo.length < 3 ||
-      ubicacion.length < 2
-    ) {
-
-      this.errorEdicion =
-        'Completa correctamente el título y la ubicación.';
-
-      return;
-    }
-
-    // Validar modalidad.
-    const modalidadesValidas = [
-      'Presencial',
-      'Híbrido',
-      'Remoto'
-    ];
-
-    if (
-      !modalidadesValidas.includes(
-        this.modalidadEdicion
-      )
-    ) {
-
-      this.errorEdicion =
-        'Selecciona una modalidad válida.';
-
-      return;
-    }
-
-    // ========================================
-    // CORRECCIÓN: NORMALIZAR SALARIOS VACÍOS
-    // ========================================
-
-    const minimo = this.salarioMinimoEdicion ?? null;
-    const maximo = this.salarioMaximoEdicion ?? null;
-
-    this.salarioMinimoEdicion = minimo;
-    this.salarioMaximoEdicion = maximo;
-
-    // Validar rango salarial.
-    if (this.errorRangoSalarial) {
-
-      this.errorEdicion = this.errorRangoSalarial;
-
-      return;
-    }
-
-    // Obtener el identificador y estado actual.
-    const id = this.ofertaSeleccionada.id;
-
-    const estadoAnterior =
-      this.ofertaSeleccionada.estado;
-
-    // Comprobar si ambos salarios están vacíos.
-    const sinSalario =
-      minimo === null && maximo === null;
-
-    // ========================================
-    // CORRECCIÓN: DETERMINAR NUEVO ESTADO
-    // ========================================
-
-    let nuevoEstado: EstadoOferta = estadoAnterior;
-
-    if (
-      estadoAnterior === 'Activa' &&
-      sinSalario
-    ) {
-
-      nuevoEstado = 'Pendiente';
-    }
-
-    // Mostrar valores para comprobar el cambio.
-    console.table({
-      id,
-      salarioMinimo: minimo,
-      salarioMaximo: maximo,
-      sinSalario,
-      estadoAnterior,
-      nuevoEstado
-    });
-
-    // ========================================
-    // ACTUALIZAR EL ARREGLO LOCAL
-    // ========================================
-
-    this.ofertas = this.ofertas.map(oferta =>
-
-      oferta.id === id
-
-        ? {
-            ...oferta,
-            titulo,
-            ubicacion,
-            modalidad: this.modalidadEdicion,
-            salarioMinimo: minimo,
-            salarioMaximo: maximo,
-            estado: nuevoEstado
-          }
-
-        : oferta
-    );
-
-    // Comprobar que la oferta se actualizó.
-    console.log(
-      'Oferta actualizada:',
-      this.ofertas.find(oferta => oferta.id === id)
-    );
-
-    this.cerrarVentana();
-
-    // ========================================
-    // MOSTRAR RESULTADO DE LA EDICIÓN
-    // ========================================
-
-    if (
-      estadoAnterior === 'Activa' &&
-      nuevoEstado === 'Pendiente'
-    ) {
-
-      this.mensajeAccion =
-        'La oferta pasó a pendiente de revisión ' +
-        'porque no incluye un rango salarial. ' +
-        'Los cambios son temporales. ' +
-        'No se han guardado datos en PostgreSQL.';
-
-    } else {
-
-      this.mensajeAccion =
-        'Cambios aplicados temporalmente en la demostración. ' +
-        'No se han guardado en PostgreSQL.';
-    }
-  }
-
-  // ==========================================
-  // CERRAR OFERTA
-  // ==========================================
-
-  solicitarCierre(oferta: OfertaEmpresa): void {
-
-    if (oferta.estado === 'Cerrada') {
-      return;
-    }
-
-    this.ofertaSeleccionada = oferta;
-    this.accionActual = 'cerrar';
-  }
-
-  confirmarCierre(): void {
-
-    if (
-      this.accionActual !== 'cerrar' ||
-      !this.ofertaSeleccionada
-    ) {
-      return;
-    }
-
-    const id = this.ofertaSeleccionada.id;
-
-    // Cambio temporal, solo en esta pantalla.
-    this.ofertas = this.ofertas.map(oferta =>
-
-      oferta.id === id
-
-        ? {
-            ...oferta,
-            estado: 'Cerrada'
-          }
-
-        : oferta
-    );
-
-    this.cerrarVentana();
-
-    this.mensajeAccion =
-      'La oferta se marcó como cerrada solo en esta ' +
-      'demostración. No se actualizó la base de datos.';
-  }
-
-  // ==========================================
-  // CERRAR VENTANA
-  // ==========================================
-
-  cerrarVentana(): void {
-
-    this.accionActual = null;
-    this.ofertaSeleccionada = null;
-    this.errorEdicion = '';
-
-    // Limpiar salarios de edición.
-    this.salarioMinimoEdicion = null;
-    this.salarioMaximoEdicion = null;
-  }
-
-  // ==========================================
-  // CERRAR ELEMENTOS CON ESCAPE
-  // ==========================================
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarVentana();
