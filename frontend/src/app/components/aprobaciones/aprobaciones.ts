@@ -68,7 +68,7 @@ export class Aprobaciones implements OnInit {
     const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
     const correo = typeof usuarioRaw?.['correo'] === 'string' ? usuarioRaw['correo'] : '';
 
-    if (!sesionRaw || (rol && rol !== 'Administrador')) {
+    if (!sesionRaw || rol !== 'Administrador de la Escuela') {
       this.router.navigate(['/login']);
       return;
     }
