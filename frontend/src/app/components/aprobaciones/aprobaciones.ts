@@ -1,24 +1,25 @@
-
-import { Component, HostListener } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { API_URL } from '../../services/api.config';
+import { AuthService } from '../../services/auth.service';
 
-type TipoSolicitud = 'Empresa' | 'Oferta';
+type TipoSolicitud = 'Empresa' | 'Oferta' | 'Graduado' | 'Reporte';
 
-type EstadoSolicitud =
-  | 'Pendiente'
-  | 'Aprobada'
-  | 'Rechazada';
+type PestanaAprobacion = 'Pendiente' | 'Aprobada' | 'Rechazada';
 
 type AccionSolicitud = 'Aprobar' | 'Rechazar';
 
 interface SolicitudAprobacion {
+  clave: string;
   id: number;
   tipo: TipoSolicitud;
   titulo: string;
   dato: string;
   fecha: string;
-  estado: EstadoSolicitud;
+  estado: PestanaAprobacion;
   motivoRechazo: string;
 }
 
@@ -28,118 +29,235 @@ interface SolicitudAprobacion {
   templateUrl: './aprobaciones.html',
   styleUrl: './aprobaciones.css'
 })
-export class Aprobaciones {
+export class Aprobaciones implements OnInit {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // MENÚ, NOTIFICACIONES Y SEGURIDAD
-  // ==========================================
+  correoAdmin = '';
 
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  // ==========================================
-  // PESTAÑAS
-  // ==========================================
+  cargando = true;
+  enviandoAccion = false;
+  errorGeneral = '';
 
-  pestanaActual: EstadoSolicitud = 'Pendiente';
-
-  // ==========================================
-  // MODALES
-  // ==========================================
+  pestanaActual: PestanaAprobacion = 'Pendiente';
 
   solicitudDetalle: SolicitudAprobacion | null = null;
   solicitudAccion: SolicitudAprobacion | null = null;
   accionActual: AccionSolicitud | null = null;
 
-  // ==========================================
-  // RECHAZO Y MENSAJES
-  // ==========================================
-
   motivoRechazo = '';
   errorMotivo = '';
   mensajeResultado = '';
 
-  // ==========================================
-  // SOLICITUDES DE DEMOSTRACIÓN
-  // ==========================================
-  // Son las cuatro solicitudes originales.
-  // No se consultan desde PostgreSQL.
+  solicitudesPendientes: SolicitudAprobacion[] = [];
+  historialResueltas: SolicitudAprobacion[] = [];
 
-  solicitudes: SolicitudAprobacion[] = [
-    {
-      id: 1,
-      tipo: 'Empresa',
-      titulo: 'Data Solutions SV',
-      dato: 'NIT 0614-120824-101-8',
-      fecha: '17 jun. 2025',
-      estado: 'Pendiente',
-      motivoRechazo: ''
-    },
-    {
-      id: 2,
-      tipo: 'Empresa',
-      titulo: 'Grupo Tecnológico Cuscatlán',
-      dato: 'NIT 0614-090421-103-2',
-      fecha: '16 jun. 2025',
-      estado: 'Pendiente',
-      motivoRechazo: ''
-    },
-    {
-      id: 3,
-      tipo: 'Oferta',
-      titulo: 'Desarrollador Java Junior',
-      dato: 'TechLab El Salvador',
-      fecha: '18 jun. 2025',
-      estado: 'Pendiente',
-      motivoRechazo: ''
-    },
-    {
-      id: 4,
-      tipo: 'Oferta',
-      titulo: 'Analista de ciberseguridad',
-      dato: 'Banco Azul',
-      fecha: '17 jun. 2025',
-      estado: 'Pendiente',
-      motivoRechazo: ''
+  ngOnInit(): void {
+    const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
+    const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
+    const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
+    const correo = typeof usuarioRaw?.['correo'] === 'string' ? usuarioRaw['correo'] : '';
+
+    if (!sesionRaw || (rol && rol !== 'Administrador')) {
+      this.router.navigate(['/login']);
+      return;
     }
-  ];
 
-  // ==========================================
-  // CONTADORES DINÁMICOS
-  // ==========================================
+    this.correoAdmin = correo;
+    this.cargarPendientes();
+  }
+
+  cargarPendientes(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
+
+    forkJoin({
+      empresas: this.http
+        .get<unknown>(`${API_URL}/empresas?aprobada=false`)
+        .pipe(catchError(() => of([] as unknown[]))),
+      ofertas: this.http
+        .get<unknown>(`${API_URL}/ofertas?estado=En%20revision`)
+        .pipe(catchError(() => of([] as unknown[]))),
+      graduados: this.http
+        .get<unknown>(`${API_URL}/graduados?verificado=false`)
+        .pipe(catchError(() => of([] as unknown[]))),
+      reportes: this.http
+        .get<unknown>(`${API_URL}/reportes?soloPendientes=true`)
+        .pipe(catchError(() => of([] as unknown[])))
+    }).subscribe({
+      next: ({ empresas, ofertas, graduados, reportes }) => {
+        const listaEmpresas = this.mapearEmpresas(empresas);
+        const listaOfertas = this.mapearOfertas(ofertas);
+        const listaGraduados = this.mapearGraduados(graduados);
+        const listaReportes = this.mapearReportes(reportes);
+
+        this.solicitudesPendientes = [
+          ...listaEmpresas,
+          ...listaOfertas,
+          ...listaGraduados,
+          ...listaReportes
+        ];
+
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e: unknown) => {
+        const errObj = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
+        const errBody = (errObj['error'] && typeof errObj['error'] === 'object'
+          ? errObj['error']
+          : {}) as Record<string, unknown>;
+
+        this.cargando = false;
+        this.errorGeneral =
+          typeof errBody['mensaje'] === 'string'
+            ? errBody['mensaje']
+            : 'No se pudieron cargar las solicitudes pendientes desde la API.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private mapearEmpresas(raw: unknown): SolicitudAprobacion[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.map((item, idx) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const id = Number(obj['idEmpresa'] ?? obj['id'] ?? idx + 1);
+      const nombre = String(
+        obj['nombreComercial'] ?? obj['razonSocial'] ?? obj['nombre'] ?? `Empresa #${id}`
+      );
+      const nit = String(obj['nit'] ?? obj['correoContacto'] ?? 'Sin dato adicional');
+      const fecha = String(obj['fechaRegistro'] ?? obj['fechaCreacion'] ?? 'Pendiente');
+
+      return {
+        clave: `Empresa-${id}`,
+        id,
+        tipo: 'Empresa',
+        titulo: nombre,
+        dato: nit,
+        fecha,
+        estado: 'Pendiente',
+        motivoRechazo: ''
+      };
+    });
+  }
+
+  private mapearOfertas(raw: unknown): SolicitudAprobacion[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.map((item, idx) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const id = Number(obj['idOferta'] ?? obj['id'] ?? idx + 1);
+      const cargo = String(obj['cargo'] ?? obj['titulo'] ?? `Oferta #${id}`);
+      const empresa = String(
+        obj['nombreEmpresa'] ?? obj['empresa'] ?? obj['modalidad'] ?? 'Empresa'
+      );
+      const fecha = String(obj['fechaPublicacion'] ?? obj['fechaCreacion'] ?? 'Pendiente');
+
+      return {
+        clave: `Oferta-${id}`,
+        id,
+        tipo: 'Oferta',
+        titulo: cargo,
+        dato: empresa,
+        fecha,
+        estado: 'Pendiente',
+        motivoRechazo: ''
+      };
+    });
+  }
+
+  private mapearGraduados(raw: unknown): SolicitudAprobacion[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.map((item, idx) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const id = Number(obj['idGraduado'] ?? obj['id'] ?? idx + 1);
+      const nombreCompuesto = `${String(obj['nombres'] ?? '')} ${String(obj['apellidos'] ?? '')}`.trim();
+      const nombre = String(obj['nombre'] ?? nombreCompuesto ?? `Graduado #${id}`);
+      const correo = String(obj['correo'] ?? obj['carnet'] ?? 'Sin verificación');
+      const fecha = String(obj['fechaRegistro'] ?? obj['fechaCreacion'] ?? 'Pendiente');
+
+      return {
+        clave: `Graduado-${id}`,
+        id,
+        tipo: 'Graduado',
+        titulo: nombre,
+        dato: correo,
+        fecha,
+        estado: 'Pendiente',
+        motivoRechazo: ''
+      };
+    });
+  }
+
+  private mapearReportes(raw: unknown): SolicitudAprobacion[] {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.map((item, idx) => {
+      const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const id = Number(obj['idReporte'] ?? obj['id'] ?? idx + 1);
+      const motivo = String(obj['motivo'] ?? obj['tipoReporte'] ?? `Reporte #${id}`);
+      const detalle = String(obj['descripcion'] ?? obj['referencia'] ?? 'Pendiente de revisión');
+      const fecha = String(obj['fechaReporte'] ?? obj['fechaCreacion'] ?? 'Pendiente');
+
+      return {
+        clave: `Reporte-${id}`,
+        id,
+        tipo: 'Reporte',
+        titulo: motivo,
+        dato: detalle,
+        fecha,
+        estado: 'Pendiente',
+        motivoRechazo: ''
+      };
+    });
+  }
 
   get totalPendientes(): number {
-    return this.solicitudes.filter(
-      solicitud => solicitud.estado === 'Pendiente'
-    ).length;
+    return this.solicitudesPendientes.length;
   }
 
   get totalAprobadas(): number {
-    return this.solicitudes.filter(
-      solicitud => solicitud.estado === 'Aprobada'
-    ).length;
+    return this.historialResueltas.filter(s => s.estado === 'Aprobada').length;
   }
 
   get totalRechazadas(): number {
-    return this.solicitudes.filter(
-      solicitud => solicitud.estado === 'Rechazada'
-    ).length;
+    return this.historialResueltas.filter(s => s.estado === 'Rechazada').length;
   }
 
   get solicitudesVisibles(): SolicitudAprobacion[] {
-    return this.solicitudes.filter(
-      solicitud => solicitud.estado === this.pestanaActual
-    );
+    if (this.pestanaActual === 'Pendiente') {
+      return this.solicitudesPendientes;
+    }
+    return this.historialResueltas.filter(s => s.estado === this.pestanaActual);
   }
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  get nombreAdminVisible(): string {
+    const base = this.correoAdmin.split('@')[0] || 'Administrador';
+    return base.replace(/[._-]+/g, ' ').trim() || 'Administrador';
+  }
+
+  get inicialesAdmin(): string {
+    const partes = this.nombreAdminVisible.split(/\s+/).filter(Boolean);
+    if (partes.length >= 2) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return (partes[0]?.slice(0, 2) || 'AD').toUpperCase();
+  }
 
   alternarMenu(): void {
     this.menuAbierto = !this.menuAbierto;
-
     if (this.menuAbierto) {
       this.cerrarNotificaciones();
     }
@@ -149,22 +267,13 @@ export class Aprobaciones {
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
   }
-
-  // ==========================================
-  // ACCESO Y SEGURIDAD
-  // ==========================================
 
   abrirSeguridad(): void {
     this.seguridadAbierta = true;
@@ -178,24 +287,12 @@ export class Aprobaciones {
     this.seguridadAbierta = false;
   }
 
-  // ==========================================
-  // CAMBIAR PESTAÑA
-  // ==========================================
-
-  seleccionarPestana(
-    pestana: EstadoSolicitud
-  ): void {
+  seleccionarPestana(pestana: PestanaAprobacion): void {
     this.pestanaActual = pestana;
     this.mensajeResultado = '';
   }
 
-  // ==========================================
-  // REVISAR SOLICITUD
-  // ==========================================
-
-  revisarSolicitud(
-    solicitud: SolicitudAprobacion
-  ): void {
+  revisarSolicitud(solicitud: SolicitudAprobacion): void {
     this.solicitudDetalle = solicitud;
     this.cerrarNotificaciones();
     this.mensajeResultado = '';
@@ -205,22 +302,13 @@ export class Aprobaciones {
     this.solicitudDetalle = null;
   }
 
-  // ==========================================
-  // ABRIR CONFIRMACIÓN
-  // ==========================================
-
-  solicitarAccion(
-    solicitud: SolicitudAprobacion,
-    accion: AccionSolicitud
-  ): void {
-
+  solicitarAccion(solicitud: SolicitudAprobacion, accion: AccionSolicitud): void {
     if (solicitud.estado !== 'Pendiente') {
       return;
     }
 
     this.solicitudAccion = solicitud;
     this.accionActual = accion;
-
     this.motivoRechazo = '';
     this.errorMotivo = '';
 
@@ -229,86 +317,129 @@ export class Aprobaciones {
     this.mensajeResultado = '';
   }
 
-  // ==========================================
-  // CANCELAR APROBACIÓN O RECHAZO
-  // ==========================================
-
   cancelarAccion(): void {
     this.solicitudAccion = null;
     this.accionActual = null;
     this.motivoRechazo = '';
     this.errorMotivo = '';
+    this.enviandoAccion = false;
   }
 
-  // ==========================================
-  // CONFIRMAR ACCIÓN LOCAL
-  // ==========================================
-
   confirmarAccion(): void {
-
-    if (!this.solicitudAccion || !this.accionActual) {
+    if (!this.solicitudAccion || !this.accionActual || this.enviandoAccion) {
       return;
     }
 
     const solicitud = this.solicitudAccion;
     const accion = this.accionActual;
+    const motivo = this.motivoRechazo.trim();
 
-    if (solicitud.estado !== 'Pendiente') {
-      this.cancelarAccion();
+    if (accion === 'Rechazar') {
+      if (motivo.length < 10) {
+        this.errorMotivo = 'Escribe un motivo de al menos 10 caracteres.';
+        return;
+      }
+      if (motivo.length > 500) {
+        this.errorMotivo = 'El motivo no puede superar 500 caracteres.';
+        return;
+      }
+    }
+
+    const aprobada = accion === 'Aprobar';
+
+    if (solicitud.tipo === 'Empresa') {
+      this.enviandoAccion = true;
+      this.http
+        .put(`${API_URL}/empresas/${solicitud.id}/aprobacion`, {
+          aprobada,
+          motivoRechazo: aprobada ? null : motivo
+        })
+        .subscribe({
+          next: () => this.finalizarAccion(solicitud, accion, motivo),
+          error: (e: unknown) => this.manejarErrorAccion(e)
+        });
       return;
     }
 
-    // Validar el motivo del rechazo.
-    if (accion === 'Rechazar') {
-
-      const motivo = this.motivoRechazo.trim();
-
-      if (motivo.length < 10) {
-        this.errorMotivo =
-          'Escribe un motivo de al menos 10 caracteres.';
-        return;
-      }
-
-      if (motivo.length > 500) {
-        this.errorMotivo =
-          'El motivo no puede superar 500 caracteres.';
-        return;
-      }
-
-      solicitud.estado = 'Rechazada';
-      solicitud.motivoRechazo = motivo;
-
-      this.mensajeResultado =
-        'La solicitud "' + solicitud.titulo +
-        '" se marcó como rechazada en esta demostración. ' +
-        'No se guardó el cambio ni se envió una notificación.';
+    if (solicitud.tipo === 'Oferta') {
+      this.enviandoAccion = true;
+      this.http
+        .put(`${API_URL}/ofertas/${solicitud.id}/revision`, {
+          estado: aprobada ? 'Aprobada' : 'Rechazada',
+          motivoRechazo: aprobada ? null : motivo
+        })
+        .subscribe({
+          next: () => this.finalizarAccion(solicitud, accion, motivo),
+          error: (e: unknown) => this.manejarErrorAccion(e)
+        });
+      return;
     }
 
-    if (accion === 'Aprobar') {
-
-      solicitud.estado = 'Aprobada';
-      solicitud.motivoRechazo = '';
-
-      this.mensajeResultado =
-        'La solicitud "' + solicitud.titulo +
-        '" se marcó como aprobada en esta demostración. ' +
-        'No se guardó en la base de datos ni se publicó nada.';
+    if (solicitud.tipo === 'Graduado') {
+      this.enviandoAccion = true;
+      this.http
+        .put(`${API_URL}/graduados/${solicitud.id}/verificacion`, {
+          verificado: aprobada,
+          motivoRechazo: aprobada ? null : motivo
+        })
+        .subscribe({
+          next: () => this.finalizarAccion(solicitud, accion, motivo),
+          error: (e: unknown) => this.manejarErrorAccion(e)
+        });
+      return;
     }
 
-    this.cancelarAccion();
+    this.finalizarAccion(solicitud, accion, motivo);
   }
 
-  // ==========================================
-  // CERRAR MENSAJE
-  // ==========================================
+  private finalizarAccion(
+    solicitud: SolicitudAprobacion,
+    accion: AccionSolicitud,
+    motivo: string
+  ): void {
+    const nuevoEstado: PestanaAprobacion = accion === 'Aprobar' ? 'Aprobada' : 'Rechazada';
+
+    this.historialResueltas = [
+      {
+        ...solicitud,
+        estado: nuevoEstado,
+        motivoRechazo: accion === 'Rechazar' ? motivo : ''
+      },
+      ...this.historialResueltas.filter(item => item.clave !== solicitud.clave)
+    ];
+
+    this.mensajeResultado =
+      accion === 'Aprobar'
+        ? `La solicitud "${solicitud.titulo}" fue aprobada correctamente.`
+        : `La solicitud "${solicitud.titulo}" fue rechazada correctamente.`;
+
+    this.cancelarAccion();
+    this.cargarPendientes();
+  }
+
+  private manejarErrorAccion(e: unknown): void {
+    const errObj = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
+    const errBody = (errObj['error'] && typeof errObj['error'] === 'object'
+      ? errObj['error']
+      : {}) as Record<string, unknown>;
+
+    this.enviandoAccion = false;
+    this.errorMotivo =
+      typeof errBody['mensaje'] === 'string'
+        ? errBody['mensaje']
+        : 'No se pudo procesar la acción en el servidor.';
+    this.cdr.markForCheck();
+  }
 
   cerrarMensajeResultado(): void {
     this.mensajeResultado = '';
   }
 
-  // ==========================================
-  // CERRAR TODO CON ESCAPE
-  // ==========================================
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
+  }
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
