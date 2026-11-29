@@ -1,4 +1,3 @@
-
 <div class="portal-shell">
 
   <!-- MENÚ LATERAL DE EMPRESA -->
@@ -100,14 +99,14 @@
         <span>Acceso y seguridad</span>
       </button>
 
-      <a
-        routerLink="/"
-        class="footer-link"
-        (click)="cerrarMenu()"
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
       >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
 
@@ -215,21 +214,6 @@
 
               </div>
 
-              <!-- NOTIFICACIONES SIMULADAS -->
-              <div class="notifications-empty">
-
-                <strong>
-                  {{ totalNotificacionesPendientes }}
-                  sin leer
-                </strong>
-
-                <p>
-                  Avisos de nuevas candidaturas
-                  de demostración.
-                </p>
-
-              </div>
-
               @for (
                 notificacion of notificaciones;
                 track notificacion.id
@@ -242,7 +226,7 @@
                     {{
                       notificacion.leida
                         ? '✓ Leída'
-                        : '🔔 Nueva candidatura'
+                        : '🔔 Nueva postulación'
                     }}
 
                   </strong>
@@ -278,7 +262,7 @@
                   </span>
 
                   <strong>
-                    Sin notificaciones disponibles
+                    Sin postulaciones pendientes nuevas
                   </strong>
 
                 </div>
@@ -307,13 +291,13 @@
         <div class="company-chip">
 
           <span class="company-avatar">
-            SV
+            {{ inicialesEmpresa }}
           </span>
 
           <div class="company-meta">
 
             <span class="company-name">
-              Soluciones SV
+              {{ nombreEmpresaVisible }}
             </span>
 
             <span class="company-role">
@@ -348,28 +332,22 @@
 
       </div>
 
-      <!-- AVISO DE DEMOSTRACIÓN -->
-      <div class="demo-notice">
+      @if (errorGeneral) {
 
-        <span aria-hidden="true">
-          ℹ️
-        </span>
+        <div
+          class="demo-notice"
+          role="alert"
+        >
 
-        <p>
+          <span aria-hidden="true">
+            ⚠️
+          </span>
 
-          <strong>Modo demostración.</strong>
+          <p>{{ errorGeneral }}</p>
 
-          Los perfiles, las candidaturas,
-          los porcentajes de compatibilidad,
-          los datos de contacto, los CV y las
-          notificaciones son ficticios.
+        </div>
 
-          No se han consultado postulaciones
-          reales en la API.
-
-        </p>
-
-      </div>
+      }
 
       <!-- BUSCADOR -->
       <form
@@ -385,7 +363,7 @@
           type="text"
           name="textoBusqueda"
           [(ngModel)]="textoBusqueda"
-          placeholder="Buscar por nombre, habilidad, perfil u oferta..."
+          placeholder="Buscar por nombre, habilidad u oferta..."
           aria-label="Buscar candidatos"
         />
 
@@ -412,6 +390,7 @@
             id="ofertaCandidato"
             name="ofertaCandidato"
             [(ngModel)]="filtroOferta"
+            (ngModelChange)="onCambioFiltroOferta()"
           >
 
             <option [ngValue]="null">
@@ -422,13 +401,13 @@
 
             @for (
               oferta of ofertasEmpresa;
-              track oferta.id
+              track oferta.idOferta
             ) {
 
-              <option [ngValue]="oferta.id">
+              <option [ngValue]="oferta.idOferta">
 
-                {{ oferta.titulo }}
-                ({{ contarCandidatosOferta(oferta.id) }})
+                {{ oferta.cargo }}
+                ({{ contarCandidatosOferta(oferta.idOferta) }})
 
               </option>
 
@@ -459,22 +438,27 @@
 
             </option>
 
-            <option value="En revisión">
+            <option value="Pendiente">
+
+              Pendientes ({{ totalPendientes }})
+
+            </option>
+
+            <option value="En revision">
 
               En revisión ({{ totalEnRevision }})
 
             </option>
 
-            <option value="Preseleccionado">
+            <option value="Aceptada">
 
-              Preseleccionados
-              ({{ totalPreseleccionados }})
+              Aceptadas ({{ totalAceptadas }})
 
             </option>
 
-            <option value="Descartado">
+            <option value="Rechazada">
 
-              Descartados ({{ totalDescartados }})
+              Rechazadas ({{ totalRechazadas }})
 
             </option>
 
@@ -492,7 +476,7 @@
 
             {{ candidatos.length }}
 
-            candidaturas de ejemplo
+            postulaciones
 
           </span>
 
@@ -509,173 +493,163 @@
       </div>
 
       <!-- TARJETAS DE CANDIDATOS -->
-      <section class="candidates-grid">
+      @if (cargando) {
 
-        @for (
-          candidato of candidatosFiltrados;
-          track candidato.id
-        ) {
+        <p class="page-subtitle">Cargando postulaciones...</p>
 
-          <article class="candidate-card">
+      } @else {
 
-            <div class="card-top">
+        <section class="candidates-grid">
 
-              <span
-                class="avatar-circle"
-                [class.avatar-pink]="candidato.color === 'pink'"
-                [class.avatar-blue]="candidato.color === 'blue'"
-                [class.avatar-purple]="candidato.color === 'purple'"
-                [class.avatar-green]="candidato.color === 'green'"
-              >
-                {{ candidato.iniciales }}
-              </span>
+          @for (
+            candidato of candidatosFiltrados;
+            track candidato.idPostulacion
+          ) {
 
-              <span class="match-badge">
+            <article class="candidate-card">
 
-                {{ candidato.compatibilidad }}%
-                compatible
+              <div class="card-top">
 
-              </span>
+                <span
+                  class="avatar-circle"
+                  [class.avatar-pink]="candidato.color === 'pink'"
+                  [class.avatar-blue]="candidato.color === 'blue'"
+                  [class.avatar-purple]="candidato.color === 'purple'"
+                  [class.avatar-green]="candidato.color === 'green'"
+                >
+                  {{ candidato.iniciales }}
+                </span>
 
-            </div>
+                <span class="match-badge">
+                  Postulación #{{ candidato.idPostulacion }}
+                </span>
 
-            <div class="candidate-info">
+              </div>
 
-              <h2>
-                {{ candidato.nombre }}
-              </h2>
+              <div class="candidate-info">
 
-              <p class="candidate-role">
-                {{ candidato.rol }}
-              </p>
+                <h2>
+                  {{ candidato.nombreVisible }}
+                </h2>
 
-              <p class="candidate-career">
+                <p class="candidate-career">
 
-                {{ candidato.carrera }}
+                  💼
 
-                ·
+                  <strong>Oferta:</strong>
 
-                {{ candidato.anio }}
+                  {{ candidato.tituloOferta }}
 
-              </p>
+                </p>
 
-              <!-- NUEVO: OFERTA DE LA POSTULACIÓN -->
-              <p class="candidate-career">
+                <p class="candidate-career">
 
-                💼
+                  📅
 
-                <strong>Oferta:</strong>
+                  {{ formatearFecha(candidato.fechaPostulacion) }}
 
-                {{
-                  obtenerTituloOferta(candidato.ofertaId)
-                }}
+                </p>
 
-              </p>
+                <!-- ESTADO DE POSTULACIÓN -->
+                <span
+                  class="application-status"
+                  [class.status-selected]="
+                    candidato.estado === 'Aceptada'
+                  "
+                  [class.status-rejected]="
+                    candidato.estado === 'Rechazada'
+                  "
+                >
 
-              <!-- NUEVO: FECHA DE POSTULACIÓN -->
-              <p class="candidate-career">
-
-                📅
-
-                {{ candidato.fechaPostulacion }}
-
-              </p>
-
-              <!-- ESTADO DE POSTULACIÓN -->
-              <span
-                class="application-status"
-                [class.status-selected]="
-                  candidato.estado === 'Preseleccionado'
-                "
-                [class.status-rejected]="
-                  candidato.estado === 'Descartado'
-                "
-              >
-
-                {{ candidato.estado }}
-
-              </span>
-
-            </div>
-
-            <div class="skills-row">
-
-              @for (
-                habilidad of candidato.habilidades;
-                track habilidad
-              ) {
-
-                <span class="skill-pill">
-
-                  {{ habilidad }}
+                  {{ formatearEstado(candidato.estado) }}
 
                 </span>
 
+              </div>
+
+              @if (candidato.habilidadesLista.length > 0) {
+
+                <div class="skills-row">
+
+                  @for (
+                    habilidad of candidato.habilidadesLista;
+                    track habilidad
+                  ) {
+
+                    <span class="skill-pill">
+
+                      {{ habilidad }}
+
+                    </span>
+
+                  }
+
+                </div>
+
               }
 
-            </div>
+              <div class="card-actions">
 
-            <div class="card-actions">
+                <button
+                  type="button"
+                  class="btn-outline"
+                  (click)="abrirPerfil(candidato)"
+                >
+                  👁 Ver detalle
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-icon-square"
+                  [attr.aria-label]="
+                    'Consultar contacto de ' +
+                    candidato.nombreVisible
+                  "
+                  title="Consultar contacto"
+                  (click)="abrirContacto(candidato)"
+                >
+                  ✉
+                </button>
+
+              </div>
+
+            </article>
+
+          } @empty {
+
+            <div class="empty-results">
+
+              <span aria-hidden="true">
+                🔍
+              </span>
+
+              <h2>
+
+                No se encontraron candidatos
+
+              </h2>
+
+              <p>
+
+                Prueba con otro filtro, estado de postulación o selecciona otra oferta.
+
+              </p>
 
               <button
                 type="button"
-                class="btn-outline"
-                (click)="abrirPerfil(candidato)"
+                class="btn-primary"
+                (click)="limpiarFiltros()"
               >
-                👁 Ver perfil
-              </button>
-
-              <button
-                type="button"
-                class="btn-icon-square"
-                [attr.aria-label]="
-                  'Consultar contacto de ' +
-                  candidato.nombre
-                "
-                title="Consultar contacto"
-                (click)="abrirContacto(candidato)"
-              >
-                ✉
+                Mostrar todos
               </button>
 
             </div>
 
-          </article>
+          }
 
-        } @empty {
+        </section>
 
-          <div class="empty-results">
-
-            <span aria-hidden="true">
-              🔍
-            </span>
-
-            <h2>
-
-              No se encontraron candidatos
-
-            </h2>
-
-            <p>
-
-              Prueba con otro nombre, habilidad,
-              perfil, oferta o estado de postulación.
-
-            </p>
-
-            <button
-              type="button"
-              class="btn-primary"
-              (click)="limpiarFiltros()"
-            >
-              Mostrar todos
-            </button>
-
-          </div>
-
-        }
-
-      </section>
+      }
 
     </main>
 
@@ -705,7 +679,7 @@
 
               {{
                 tipoDetalle === 'perfil'
-                  ? 'DETALLE DEL PERFIL'
+                  ? 'DETALLE DE LA POSTULACIÓN'
                   : 'INFORMACIÓN DE CONTACTO'
               }}
 
@@ -715,7 +689,7 @@
 
               {{
                 tipoDetalle === 'perfil'
-                  ? 'Perfil del candidato'
+                  ? 'Detalle del candidato'
                   : 'Contacto del candidato'
               }}
 
@@ -751,44 +725,23 @@
 
           <div>
 
-            <h3>{{ candidato.nombre }}</h3>
+            <h3>{{ candidato.nombreVisible }}</h3>
 
-            <p>{{ candidato.rol }}</p>
+            <p>{{ candidato.tituloOferta }}</p>
 
           </div>
 
         </div>
 
-        <!-- INFORMACIÓN DEL PERFIL -->
         @if (tipoDetalle === 'perfil') {
 
           <div class="profile-data">
 
             <div>
 
-              <span>Carrera</span>
+              <span>Postulación</span>
 
-              <strong>{{ candidato.carrera }}</strong>
-
-            </div>
-
-            <div>
-
-              <span>Año de graduación</span>
-
-              <strong>{{ candidato.anio }}</strong>
-
-            </div>
-
-            <div>
-
-              <span>Compatibilidad ilustrativa</span>
-
-              <strong>
-
-                {{ candidato.compatibilidad }}%
-
-              </strong>
+              <strong>#{{ candidato.idPostulacion }}</strong>
 
             </div>
 
@@ -796,13 +749,7 @@
 
               <span>Oferta laboral</span>
 
-              <strong>
-
-                {{
-                  obtenerTituloOferta(candidato.ofertaId)
-                }}
-
-              </strong>
+              <strong>{{ candidato.tituloOferta }}</strong>
 
             </div>
 
@@ -810,11 +757,7 @@
 
               <span>Fecha de postulación</span>
 
-              <strong>
-
-                {{ candidato.fechaPostulacion }}
-
-              </strong>
+              <strong>{{ formatearFecha(candidato.fechaPostulacion) }}</strong>
 
             </div>
 
@@ -822,80 +765,21 @@
 
               <span>Estado actual</span>
 
-              <strong>
-
-                {{ candidato.estado }}
-
-              </strong>
+              <strong>{{ formatearEstado(candidato.estado) }}</strong>
 
             </div>
 
           </div>
 
-          <!-- HABILIDADES -->
-          <div class="modal-section">
-
-            <h3>Habilidades</h3>
-
-            <div class="skills-row">
-
-              @for (
-                habilidad of candidato.habilidades;
-                track habilidad
-              ) {
-
-                <span class="skill-pill">
-
-                  {{ habilidad }}
-
-                </span>
-
-              }
-
-            </div>
-
-          </div>
-
-          <!-- NUEVO: CURRÍCULUM -->
+          <!-- CURRÍCULUM -->
           <div class="modal-section">
 
             <h3>
               📄 Currículum vitae
             </h3>
 
-            <div class="profile-data">
-
-              <div>
-
-                <span>Archivo de ejemplo</span>
-
-                <strong>
-
-                  {{ candidato.nombreCV }}
-
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Formato</span>
-
-                <strong>PDF</strong>
-
-              </div>
-
-            </div>
-
             <p class="modal-helper">
-
-              Puedes descargar un PDF ficticio
-              para comprobar el funcionamiento
-              de esta opción.
-
-              No corresponde a un CV real
-              enviado por un graduado.
-
+              Descarga el CV adjunto a la postulación #{{ candidato.idPostulacion }}.
             </p>
 
             <div class="modal-actions">
@@ -903,9 +787,10 @@
               <button
                 type="button"
                 class="btn-outline"
+                [disabled]="descargandoCv"
                 (click)="descargarCV(candidato)"
               >
-                ⬇ Descargar CV de ejemplo
+                {{ descargandoCv ? 'Descargando...' : '⬇ Descargar CV' }}
               </button>
 
             </div>
@@ -928,6 +813,7 @@
               id="estadoPostulacion"
               name="estadoPostulacion"
               class="modal-select"
+              [disabled]="actualizandoEstado || transicionesPermitidas(candidato.estado).length <= 1"
               [ngModel]="candidato.estado"
               (ngModelChange)="
                 actualizarEstado(candidato, $event)
@@ -935,13 +821,13 @@
             >
 
               @for (
-                estado of estadosPostulacion;
+                estado of transicionesPermitidas(candidato.estado);
                 track estado
               ) {
 
                 <option [value]="estado">
 
-                  {{ estado }}
+                  {{ formatearEstado(estado) }}
 
                 </option>
 
@@ -951,20 +837,13 @@
 
             <p class="modal-helper">
 
-              El cambio solo se aplicará
-              a esta demostración.
+              @if (candidato.estado === 'Aceptada' || candidato.estado === 'Rechazada') {
+                Este estado es final y no admite nuevas transiciones.
+              } @else {
+                Actualiza el estado de la postulación directamente en el servidor.
+              }
 
             </p>
-
-          </div>
-
-          <div class="modal-notice">
-
-            Este es un perfil de ejemplo asociado
-            a una oferta de esta empresa.
-
-            Los datos reales y los permisos
-            se comprobarán mediante la API.
 
           </div>
 
@@ -977,88 +856,72 @@
               Datos de contacto
             </h3>
 
-            <div class="profile-data">
+            @if (cargandoContacto) {
 
-              <div>
+              <p class="modal-helper">Consultando datos de contacto...</p>
 
-                <span>Nombre completo</span>
+            } @else {
 
-                <strong>
+              <div class="profile-data">
 
-                  {{ candidato.nombre }}
+                <div>
 
-                </strong>
+                  <span>Nombre completo</span>
+
+                  <strong>{{ candidato.nombreVisible }}</strong>
+
+                </div>
+
+                <div>
+
+                  <span>Correo electrónico</span>
+
+                  <strong>{{ candidato.contactoDetalle?.correo || 'No disponible' }}</strong>
+
+                </div>
+
+                <div>
+
+                  <span>Teléfono</span>
+
+                  <strong>{{ candidato.contactoDetalle?.telefono || 'No disponible' }}</strong>
+
+                </div>
+
+                @if (candidato.contactoDetalle?.portafolioEnlace) {
+
+                  <div>
+
+                    <span>Portafolio</span>
+
+                    <strong>{{ candidato.contactoDetalle?.portafolioEnlace }}</strong>
+
+                  </div>
+
+                }
+
+                <div>
+
+                  <span>Oferta laboral</span>
+
+                  <strong>{{ candidato.tituloOferta }}</strong>
+
+                </div>
 
               </div>
 
-              <div>
-
-                <span>Correo de ejemplo</span>
-
-                <strong>
-
-                  {{ candidato.correo }}
-
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Oferta laboral</span>
-
-                <strong>
-
-                  {{
-                    obtenerTituloOferta(candidato.ofertaId)
-                  }}
-
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Fecha de postulación</span>
-
-                <strong>
-
-                  {{ candidato.fechaPostulacion }}
-
-                </strong>
-
-              </div>
-
-            </div>
-
-            <p class="modal-helper">
-
-              Los datos de contacto son ficticios.
-
-              No se ha enviado ningún correo
-              ni mensaje.
-
-            </p>
+            }
 
           </div>
 
-          <!-- PRIVACIDAD -->
           <div class="modal-notice">
 
-            🔒 Los datos de contacto solo deben
-            estar disponibles para la empresa
-            que recibió la postulación.
-
-            Esta opción no incluye un chat interno.
-
-            La autorización real se verificará
-            en la API.
+            🔒 Los datos de contacto solo están habilitados para la empresa que recibió la postulación.
 
           </div>
 
         }
 
-        <!-- MENSAJES DE ACCIONES -->
         @if (mensajeEstado) {
 
           <div
@@ -1072,7 +935,6 @@
 
         }
 
-        <!-- ACCIONES DE LA VENTANA -->
         <div class="modal-actions">
 
           @if (tipoDetalle === 'contacto') {
@@ -1082,7 +944,7 @@
               class="btn-outline"
               (click)="abrirPerfil(candidato)"
             >
-              Ver perfil
+              Ver detalle
             </button>
 
           } @else {
@@ -1150,16 +1012,15 @@
 
         <p class="security-description">
 
-          Información de demostración
-          de la cuenta empresarial.
+          Sesión iniciada como <strong>{{ nombreEmpresaVisible }} · Empresa</strong>.
 
         </p>
 
         <div class="security-row">
 
-          <span>Empresa</span>
+          <span>Correo de acceso</span>
 
-          <strong>Soluciones SV</strong>
+          <strong>{{ correoEmpresa || 'No disponible' }}</strong>
 
         </div>
 
@@ -1168,57 +1029,6 @@
           <span>Tipo de cuenta</span>
 
           <strong>Empresa</strong>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-
-            🔑 Cambiar contraseña
-
-          </strong>
-
-          <p>
-
-            Disponible cuando integremos
-            la autenticación de la API.
-
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-
-            ✉️ Verificación de correo
-
-          </strong>
-
-          <p>
-
-            Pendiente de conexión
-            con el servidor.
-
-          </p>
-
-        </div>
-
-        <div class="security-option">
-
-          <strong>
-
-            🛡️ Protección de sesión
-
-          </strong>
-
-          <p>
-
-            Se implementará con el sistema
-            de autenticación y permisos.
-
-          </p>
 
         </div>
 

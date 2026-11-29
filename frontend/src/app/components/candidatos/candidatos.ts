@@ -1,43 +1,33 @@
-
-import { Component, HostListener } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-
-type EstadoPostulacion =
-  | 'En revisión'
-  | 'Preseleccionado'
-  | 'Descartado';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { Oferta } from '../../models/oferta.model';
+import {
+  ContactoPostulante,
+  EstadoPostulacion,
+  Postulacion
+} from '../../models/postulacion.model';
+import { API_URL } from '../../services/api.config';
+import { AuthService } from '../../services/auth.service';
+import { OfertasService } from '../../services/ofertas.service';
+import { PostulacionesService } from '../../services/postulaciones.service';
 
 type FiltroEstado = 'Todos' | EstadoPostulacion;
 
-interface OfertaDemo {
-  id: number;
-  empresaId: number;
-  titulo: string;
-}
-
-interface CandidatoDemo {
-  id: number;
-  ofertaId: number;
-  nombre: string;
+export interface CandidatoVista extends Postulacion {
+  nombreVisible: string;
   iniciales: string;
   color: 'pink' | 'blue' | 'purple' | 'green';
-  rol: string;
-  carrera: string;
-  anio: number;
-  habilidades: string[];
-  compatibilidad: number;
-  estado: EstadoPostulacion;
-
-  // Datos de la postulación.
-  fechaPostulacion: string;
-  correo: string;
-  nombreCV: string;
+  tituloOferta: string;
+  habilidadesLista: string[];
+  contactoDetalle?: ContactoPostulante;
 }
 
-interface NotificacionDemo {
+interface NotificacionCandidatura {
   id: number;
-  candidatoId: number;
+  idPostulacion: number;
   mensaje: string;
   fecha: string;
   leida: boolean;
@@ -49,27 +39,26 @@ interface NotificacionDemo {
   templateUrl: './candidatos.html',
   styleUrl: './candidatos.css'
 })
-export class Candidatos {
+export class Candidatos implements OnInit {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private ofertasService = inject(OfertasService);
+  private postulacionesService = inject(PostulacionesService);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
-  // ==========================================
-  // NAVEGACIÓN
-  // ==========================================
+  idEmpresa = 0;
+  correoEmpresa = '';
 
   menuAbierto = false;
   notificacionesAbiertas = false;
   seguridadAbierta = false;
 
-  // ==========================================
-  // EMPRESA DE DEMOSTRACIÓN
-  // ==========================================
-
-  // Este identificador es ficticio.
-  // La API deberá obtener la empresa autenticada.
-  private readonly empresaIdActual = 1;
-
-  // ==========================================
-  // BÚSQUEDA Y FILTROS
-  // ==========================================
+  cargando = true;
+  actualizandoEstado = false;
+  cargandoContacto = false;
+  descargandoCv = false;
+  errorGeneral = '';
 
   textoBusqueda = '';
   busquedaAplicada = '';
@@ -78,236 +67,435 @@ export class Candidatos {
   filtroOferta: number | null = null;
 
   readonly estadosPostulacion: EstadoPostulacion[] = [
-    'En revisión',
-    'Preseleccionado',
-    'Descartado'
+    'Pendiente',
+    'En revision',
+    'Aceptada',
+    'Rechazada'
   ];
 
-  // ==========================================
-  // VENTANAS DE DETALLE
-  // ==========================================
-
-  candidatoSeleccionado: CandidatoDemo | null = null;
-
+  candidatoSeleccionado: CandidatoVista | null = null;
   tipoDetalle: 'perfil' | 'contacto' | null = null;
-
   mensajeEstado = '';
 
-  // ==========================================
-  // OFERTAS DE DEMOSTRACIÓN
-  // ==========================================
+  ofertasEmpresa: Oferta[] = [];
+  candidatos: CandidatoVista[] = [];
+  notificaciones: NotificacionCandidatura[] = [];
+  idsNotificacionesLeidas = new Set<number>();
 
-  private readonly ofertasDemostracion: OfertaDemo[] = [
-    {
-      id: 1,
-      empresaId: 1,
-      titulo: 'Desarrollador Frontend Jr.'
-    },
-    {
-      id: 2,
-      empresaId: 1,
-      titulo: 'Analista de soporte técnico'
-    },
-    {
-      id: 3,
-      empresaId: 1,
-      titulo: 'Pasantía de desarrollo web'
-    },
-    {
-      id: 4,
-      empresaId: 1,
-      titulo: 'Diseñador UX/UI'
-    },
-    {
-      id: 5,
-      empresaId: 2,
-      titulo: 'Oferta de otra empresa'
-    }
+  private readonly coloresAvatar: Array<'pink' | 'blue' | 'purple' | 'green'> = [
+    'pink',
+    'blue',
+    'purple',
+    'green'
   ];
 
-  // Mostrar exclusivamente las ofertas propias.
-  readonly ofertasEmpresa = this.ofertasDemostracion.filter(
-    oferta => oferta.empresaId === this.empresaIdActual
-  );
-
-  // ==========================================
-  // CANDIDATURAS DE DEMOSTRACIÓN
-  // ==========================================
-
-  private readonly candidaturasDemo: CandidatoDemo[] = [
-    {
-      id: 1,
-      ofertaId: 1,
-      nombre: 'María Fernanda Mejía',
-      iniciales: 'MM',
-      color: 'pink',
-      rol: 'Desarrolladora Full Stack',
-      carrera: 'Ingeniería de Sistemas Informáticos',
-      anio: 2022,
-      habilidades: ['React', 'Node.js', 'PostgreSQL'],
-      compatibilidad: 92,
-      estado: 'En revisión',
-      fechaPostulacion: '17 jun. 2025',
-      correo: 'maria.mejia@example.com',
-      nombreCV: 'CV_Maria_Mejia.pdf'
-    },
-    {
-      id: 2,
-      ofertaId: 1,
-      nombre: 'José Luis Ramírez',
-      iniciales: 'JL',
-      color: 'blue',
-      rol: 'Analista de Datos',
-      carrera: 'Ingeniería de Sistemas Informáticos',
-      anio: 2023,
-      habilidades: ['Python', 'SQL', 'Power BI'],
-      compatibilidad: 88,
-      estado: 'En revisión',
-      fechaPostulacion: '18 jun. 2025',
-      correo: 'jose.ramirez@example.com',
-      nombreCV: 'CV_Jose_Ramirez.pdf'
-    },
-    {
-      id: 3,
-      ofertaId: 3,
-      nombre: 'Andrea Vásquez',
-      iniciales: 'AV',
-      color: 'purple',
-      rol: 'QA Engineer Jr.',
-      carrera: 'Ingeniería de Sistemas Informáticos',
-      anio: 2024,
-      habilidades: ['Testing', 'Cypress', 'Jira'],
-      compatibilidad: 84,
-      estado: 'En revisión',
-      fechaPostulacion: '4 jun. 2025',
-      correo: 'andrea.vasquez@example.com',
-      nombreCV: 'CV_Andrea_Vasquez.pdf'
-    },
-    {
-      id: 4,
-      ofertaId: 4,
-      nombre: 'Roberto Castillo',
-      iniciales: 'RC',
-      color: 'green',
-      rol: 'Soporte e Infraestructura',
-      carrera: 'Ingeniería de Sistemas Informáticos',
-      anio: 2025,
-      habilidades: ['Linux', 'Redes', 'Azure'],
-      compatibilidad: 79,
-      estado: 'En revisión',
-      fechaPostulacion: '22 may. 2025',
-      correo: 'roberto.castillo@example.com',
-      nombreCV: 'CV_Roberto_Castillo.pdf'
-    },
-
-    // Candidatura ficticia de otra empresa.
-    // No debe aparecer en la interfaz.
-    {
-      id: 5,
-      ofertaId: 5,
-      nombre: 'Candidato de otra empresa',
-      iniciales: 'CE',
-      color: 'blue',
-      rol: 'Desarrollador de prueba',
-      carrera: 'Ingeniería de Sistemas Informáticos',
-      anio: 2025,
-      habilidades: ['C#', 'Angular'],
-      compatibilidad: 80,
-      estado: 'En revisión',
-      fechaPostulacion: '20 jun. 2025',
-      correo: 'prueba@example.com',
-      nombreCV: 'CV_Prueba.pdf'
+  ngOnInit(): void {
+    const sesion = this.authService.sesion();
+    if (!sesion || !sesion.usuario.idEmpresa) {
+      this.router.navigate(['/login']);
+      return;
     }
-  ];
 
-  // ==========================================
-  // CANDIDATOS AUTORIZADOS LOCALMENTE
-  // ==========================================
-  // Esto solamente simula el filtrado por empresa.
-  // La autorización real corresponde a la API.
+    this.idEmpresa = sesion.usuario.idEmpresa;
+    this.correoEmpresa = sesion.usuario.correo;
+    this.cargarDatos();
+  }
 
-  readonly candidatos: CandidatoDemo[] =
-    this.candidaturasDemo.filter(candidato =>
-      this.ofertasEmpresa.some(
-        oferta => oferta.id === candidato.ofertaId
-      )
-    );
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorGeneral = '';
 
-  // ==========================================
-  // NOTIFICACIONES SIMULADAS
-  // ==========================================
+    this.ofertasService.listar({ idEmpresa: this.idEmpresa }).subscribe({
+      next: (ofertas) => {
+        this.ofertasEmpresa = (ofertas ?? []).filter(
+          o => o.idEmpresa === this.idEmpresa
+        );
 
-  notificaciones: NotificacionDemo[] =
-    this.candidatos.map(candidato => ({
-      id: candidato.id,
-      candidatoId: candidato.id,
-      mensaje:
-        candidato.nombre +
-        ' se postuló a «' +
-        this.obtenerTituloOferta(candidato.ofertaId) +
-        '».',
-      fecha: candidato.fechaPostulacion,
-      leida: false
-    }));
+        if (this.ofertasEmpresa.length === 0) {
+          this.candidatos = [];
+          this.notificaciones = [];
+          this.cargando = false;
+          this.cdr.markForCheck();
+          return;
+        }
+
+        const ofertasAConsultar =
+          this.filtroOferta !== null
+            ? this.ofertasEmpresa.filter(o => o.idOferta === this.filtroOferta)
+            : this.ofertasEmpresa;
+
+        if (ofertasAConsultar.length === 0) {
+          this.candidatos = [];
+          this.notificaciones = [];
+          this.cargando = false;
+          this.cdr.markForCheck();
+          return;
+        }
+
+        const mapaOfertas = new Map<number, Oferta>(
+          this.ofertasEmpresa.map(o => [o.idOferta, o])
+        );
+
+        const peticiones = ofertasAConsultar.map(oferta =>
+          this.postulacionesService
+            .listar({ idOferta: oferta.idOferta })
+            .pipe(catchError(() => of(null)))
+        );
+
+        forkJoin(peticiones).subscribe({
+          next: (respuestas) => {
+            const listaRaw: Postulacion[] = [];
+            for (const resp of respuestas) {
+              if (resp?.body) {
+                listaRaw.push(...resp.body);
+              }
+            }
+
+            const unicas = Array.from(
+              new Map(listaRaw.map(p => [p.idPostulacion, p])).values()
+            );
+
+            this.candidatos = unicas.map((post, idx) =>
+              this.mapearCandidato(post, mapaOfertas, idx)
+            );
+
+            this.notificaciones = this.candidatos
+              .filter(c => c.estado === 'Pendiente')
+              .slice(0, 8)
+              .map(c => ({
+                id: c.idPostulacion,
+                idPostulacion: c.idPostulacion,
+                mensaje: `${c.nombreVisible} se postuló a «${c.tituloOferta}».`,
+                fecha: this.formatearFecha(c.fechaPostulacion),
+                leida: this.idsNotificacionesLeidas.has(c.idPostulacion)
+              }));
+
+            this.cargando = false;
+            this.cdr.markForCheck();
+          },
+          error: (e) => {
+            this.cargando = false;
+            this.errorGeneral =
+              e.error?.mensaje || 'No se pudieron cargar las postulaciones.';
+            this.cdr.markForCheck();
+          }
+        });
+      },
+      error: (e) => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje || 'No se pudieron cargar las ofertas de la empresa.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private mapearCandidato(
+    post: Postulacion,
+    mapaOfertas: Map<number, Oferta>,
+    indice: number
+  ): CandidatoVista {
+    const anyPost = post as unknown as Record<string, unknown>;
+    const nombreRaw =
+      post.nombreGraduado?.trim() ||
+      (typeof anyPost['nombreCompleto'] === 'string' && anyPost['nombreCompleto']) ||
+      (typeof anyPost['nombre'] === 'string' && anyPost['nombre']) ||
+      `Graduado #${post.idGraduado}`;
+
+    const partes = nombreRaw.trim().split(/\s+/).filter(Boolean);
+    const iniciales =
+      partes.length >= 2
+        ? (partes[0][0] + partes[partes.length - 1][0]).toUpperCase()
+        : (partes[0]?.slice(0, 2) || 'GR').toUpperCase();
+
+    const habRaw = anyPost['habilidades'];
+    const habilidadesLista = Array.isArray(habRaw)
+      ? habRaw
+          .map(h =>
+            typeof h === 'string'
+              ? h
+              : String((h as Record<string, unknown>)['nombreHabilidad'] ?? '')
+          )
+          .filter(Boolean)
+      : [];
+
+    const oferta = mapaOfertas.get(post.idOferta);
+
+    return {
+      ...post,
+      nombreVisible: nombreRaw,
+      iniciales,
+      color: this.coloresAvatar[indice % this.coloresAvatar.length],
+      tituloOferta: oferta?.cargo || post.cargo || `Oferta #${post.idOferta}`,
+      habilidadesLista
+    };
+  }
+
+  get nombreEmpresaVisible(): string {
+    const base = this.correoEmpresa.split('@')[0] || 'Empresa';
+    return base.replace(/[._-]+/g, ' ').trim() || 'Empresa';
+  }
+
+  get inicialesEmpresa(): string {
+    const partes = this.nombreEmpresaVisible.split(/\s+/).filter(Boolean);
+    if (partes.length >= 2) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return (partes[0]?.slice(0, 2) || 'EM').toUpperCase();
+  }
+
+  formatearEstado(estado: EstadoPostulacion): string {
+    switch (estado) {
+      case 'Pendiente':
+        return 'Pendiente';
+      case 'En revision':
+        return 'En revisión';
+      case 'Aceptada':
+        return 'Aceptada';
+      case 'Rechazada':
+        return 'Rechazada';
+      default:
+        return estado;
+    }
+  }
+
+  transicionesPermitidas(estadoActual: EstadoPostulacion): EstadoPostulacion[] {
+    switch (estadoActual) {
+      case 'Pendiente':
+        return ['Pendiente', 'En revision', 'Rechazada'];
+      case 'En revision':
+        return ['En revision', 'Aceptada', 'Rechazada'];
+      case 'Aceptada':
+        return ['Aceptada'];
+      case 'Rechazada':
+        return ['Rechazada'];
+      default:
+        return [estadoActual];
+    }
+  }
+
+  formatearFecha(fechaIso: string): string {
+    if (!fechaIso) return 'No disponible';
+    const fecha = new Date(fechaIso);
+    if (Number.isNaN(fecha.getTime())) return fechaIso;
+    return fecha.toLocaleDateString('es-SV', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
 
   get totalNotificacionesPendientes(): number {
-
-    return this.notificaciones.filter(
-      notificacion => !notificacion.leida
-    ).length;
+    return this.notificaciones.filter(n => !n.leida).length;
   }
 
-  // ==========================================
-  // OBTENER TÍTULO DE LA OFERTA
-  // ==========================================
-
-  obtenerTituloOferta(ofertaId: number): string {
-
-    return this.ofertasEmpresa.find(
-      oferta => oferta.id === ofertaId
-    )?.titulo ?? 'Oferta no disponible';
+  get totalPendientes(): number {
+    return this.candidatos.filter(c => c.estado === 'Pendiente').length;
   }
-
-  // ==========================================
-  // CONTADORES
-  // ==========================================
 
   get totalEnRevision(): number {
-
-    return this.candidatos.filter(
-      candidato => candidato.estado === 'En revisión'
-    ).length;
+    return this.candidatos.filter(c => c.estado === 'En revision').length;
   }
 
-  get totalPreseleccionados(): number {
-
-    return this.candidatos.filter(
-      candidato => candidato.estado === 'Preseleccionado'
-    ).length;
+  get totalAceptadas(): number {
+    return this.candidatos.filter(c => c.estado === 'Aceptada').length;
   }
 
-  get totalDescartados(): number {
-
-    return this.candidatos.filter(
-      candidato => candidato.estado === 'Descartado'
-    ).length;
+  get totalRechazadas(): number {
+    return this.candidatos.filter(c => c.estado === 'Rechazada').length;
   }
 
-  contarCandidatosOferta(ofertaId: number): number {
-
-    return this.candidatos.filter(
-      candidato => candidato.ofertaId === ofertaId
-    ).length;
+  contarCandidatosOferta(idOferta: number): number {
+    return this.candidatos.filter(c => c.idOferta === idOferta).length;
   }
 
-  // ==========================================
-  // MENÚ MÓVIL
-  // ==========================================
+  onCambioFiltroOferta(): void {
+    this.cargarDatos();
+  }
+
+  buscarCandidatos(): void {
+    this.busquedaAplicada = this.textoBusqueda.trim();
+  }
+
+  limpiarFiltros(): void {
+    const habiaFiltroOferta = this.filtroOferta !== null;
+    this.textoBusqueda = '';
+    this.busquedaAplicada = '';
+    this.filtroEstado = 'Todos';
+    this.filtroOferta = null;
+    if (habiaFiltroOferta) {
+      this.cargarDatos();
+    }
+  }
+
+  private normalizarTexto(texto: string): string {
+    return texto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  get candidatosFiltrados(): CandidatoVista[] {
+    const termino = this.normalizarTexto(this.busquedaAplicada);
+
+    return this.candidatos.filter(candidato => {
+      const coincideEstado =
+        this.filtroEstado === 'Todos' || candidato.estado === this.filtroEstado;
+
+      const coincideOferta =
+        this.filtroOferta === null || candidato.idOferta === this.filtroOferta;
+
+      const contenido = this.normalizarTexto([
+        candidato.nombreVisible,
+        candidato.tituloOferta,
+        candidato.nombreEmpresa || '',
+        ...candidato.habilidadesLista
+      ].join(' '));
+
+      const coincideBusqueda = !termino || contenido.includes(termino);
+
+      return coincideEstado && coincideOferta && coincideBusqueda;
+    });
+  }
+
+  abrirPerfil(candidato: CandidatoVista): void {
+    this.candidatoSeleccionado = candidato;
+    this.tipoDetalle = 'perfil';
+    this.mensajeEstado = '';
+    this.cerrarNotificaciones();
+  }
+
+  abrirContacto(candidato: CandidatoVista): void {
+    this.candidatoSeleccionado = candidato;
+    this.tipoDetalle = 'contacto';
+    this.mensajeEstado = '';
+    this.cerrarNotificaciones();
+    this.cargandoContacto = true;
+
+    this.postulacionesService
+      .contacto(candidato.idPostulacion)
+      .pipe(catchError(() => of(null)))
+      .subscribe({
+        next: (contacto) => {
+          this.cargandoContacto = false;
+          if (contacto && this.candidatoSeleccionado?.idPostulacion === candidato.idPostulacion) {
+            const nombreCompleto =
+              `${contacto.nombres ?? ''} ${contacto.apellidos ?? ''}`.trim() ||
+              this.candidatoSeleccionado.nombreVisible;
+
+            this.candidatoSeleccionado = {
+              ...this.candidatoSeleccionado,
+              nombreVisible: nombreCompleto,
+              contactoDetalle: contacto
+            };
+
+            this.candidatos = this.candidatos.map(c =>
+              c.idPostulacion === candidato.idPostulacion
+                ? { ...c, nombreVisible: nombreCompleto, contactoDetalle: contacto }
+                : c
+            );
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cargandoContacto = false;
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  actualizarEstado(candidato: CandidatoVista, nuevoEstado: EstadoPostulacion): void {
+    if (this.actualizandoEstado || candidato.estado === nuevoEstado) {
+      return;
+    }
+
+    const permitidos = this.transicionesPermitidas(candidato.estado);
+    if (!permitidos.includes(nuevoEstado)) {
+      this.mensajeEstado = `Transición no permitida desde ${this.formatearEstado(candidato.estado)}.`;
+      return;
+    }
+
+    this.actualizandoEstado = true;
+    this.mensajeEstado = '';
+
+    this.postulacionesService
+      .cambiarEstado(candidato.idPostulacion, nuevoEstado)
+      .subscribe({
+        next: (actualizada) => {
+          this.actualizandoEstado = false;
+          const estadoFinal = actualizada?.estado ?? nuevoEstado;
+
+          this.candidatos = this.candidatos.map(c =>
+            c.idPostulacion === candidato.idPostulacion
+              ? { ...c, estado: estadoFinal }
+              : c
+          );
+
+          if (this.candidatoSeleccionado?.idPostulacion === candidato.idPostulacion) {
+            this.candidatoSeleccionado = {
+              ...this.candidatoSeleccionado,
+              estado: estadoFinal
+            };
+          }
+
+          this.mensajeEstado = `Estado actualizado a «${this.formatearEstado(estadoFinal)}».`;
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.actualizandoEstado = false;
+          this.mensajeEstado =
+            e.error?.mensaje || 'No se pudo actualizar el estado de la postulación.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  descargarCV(candidato: CandidatoVista): void {
+    if (this.descargandoCv) return;
+    this.descargandoCv = true;
+    this.mensajeEstado = '';
+
+    this.http
+      .get(`${API_URL}/cv/postulaciones/${candidato.idPostulacion}`, {
+        responseType: 'blob'
+      })
+      .subscribe({
+        next: (blob) => {
+          this.descargandoCv = false;
+          const url = URL.createObjectURL(blob);
+          const enlace = document.createElement('a');
+          enlace.href = url;
+          enlace.download =
+            candidato.cvEnviado || `CV_Postulacion_${candidato.idPostulacion}.pdf`;
+          document.body.appendChild(enlace);
+          enlace.click();
+          enlace.remove();
+
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+          }, 1000);
+
+          this.mensajeEstado = 'Currículum descargado correctamente.';
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.descargandoCv = false;
+          this.mensajeEstado =
+            e.error?.mensaje || 'No se pudo descargar el CV del postulante.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  cerrarDetalle(): void {
+    this.candidatoSeleccionado = null;
+    this.tipoDetalle = null;
+    this.mensajeEstado = '';
+  }
 
   alternarMenu(): void {
-
     this.menuAbierto = !this.menuAbierto;
-
     if (this.menuAbierto) {
       this.cerrarNotificaciones();
     }
@@ -317,54 +505,34 @@ export class Candidatos {
     this.menuAbierto = false;
   }
 
-  // ==========================================
-  // NOTIFICACIONES
-  // ==========================================
-
   alternarNotificaciones(): void {
-
-    this.notificacionesAbiertas =
-      !this.notificacionesAbiertas;
+    this.notificacionesAbiertas = !this.notificacionesAbiertas;
   }
 
   cerrarNotificaciones(): void {
-
     this.notificacionesAbiertas = false;
   }
 
-  abrirNotificacion(
-    notificacion: NotificacionDemo
-  ): void {
+  abrirNotificacion(notificacion: NotificacionCandidatura): void {
+    notificacion.leida = true;
+    this.idsNotificacionesLeidas.add(notificacion.idPostulacion);
 
     const candidato = this.candidatos.find(
-      elemento => elemento.id === notificacion.candidatoId
+      c => c.idPostulacion === notificacion.idPostulacion
     );
-
-    if (!candidato) {
-      return;
+    if (candidato) {
+      this.abrirPerfil(candidato);
     }
-
-    notificacion.leida = true;
-
-    this.abrirPerfil(candidato);
   }
 
   marcarTodasComoLeidas(): void {
-
-    this.notificaciones = this.notificaciones.map(
-      notificacion => ({
-        ...notificacion,
-        leida: true
-      })
-    );
+    for (const n of this.notificaciones) {
+      this.idsNotificacionesLeidas.add(n.idPostulacion);
+    }
+    this.notificaciones = this.notificaciones.map(n => ({ ...n, leida: true }));
   }
 
-  // ==========================================
-  // ACCESO Y SEGURIDAD
-  // ==========================================
-
   abrirSeguridad(): void {
-
     this.seguridadAbierta = true;
     this.cerrarMenu();
     this.cerrarNotificaciones();
@@ -372,368 +540,17 @@ export class Candidatos {
   }
 
   cerrarSeguridad(): void {
-
     this.seguridadAbierta = false;
   }
 
-  // ==========================================
-  // NORMALIZACIÓN PARA BÚSQUEDA
-  // ==========================================
-
-  private normalizarTexto(texto: string): string {
-
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
+  cerrarSesion(): void {
+    this.cerrarMenu();
+    this.authService.cerrarSesion();
+    this.router.navigate(['/login']);
   }
-
-  // ==========================================
-  // BUSCAR CANDIDATOS
-  // ==========================================
-
-  buscarCandidatos(): void {
-
-    this.busquedaAplicada =
-      this.textoBusqueda.trim();
-  }
-
-  // ==========================================
-  // LIMPIAR BÚSQUEDA Y FILTROS
-  // ==========================================
-
-  limpiarFiltros(): void {
-
-    this.textoBusqueda = '';
-    this.busquedaAplicada = '';
-
-    this.filtroEstado = 'Todos';
-    this.filtroOferta = null;
-  }
-
-  // ==========================================
-  // RESULTADOS DE BÚSQUEDA
-  // ==========================================
-
-  get candidatosFiltrados(): CandidatoDemo[] {
-
-    const termino = this.normalizarTexto(
-      this.busquedaAplicada
-    );
-
-    return this.candidatos.filter(candidato => {
-
-      // Filtrar según estado de postulación.
-      const coincideEstado =
-        this.filtroEstado === 'Todos' ||
-        candidato.estado === this.filtroEstado;
-
-      // NUEVO: filtrar por oferta laboral.
-      const coincideOferta =
-        this.filtroOferta === null ||
-        candidato.ofertaId === this.filtroOferta;
-
-      const contenidoBuscable = this.normalizarTexto([
-        candidato.nombre,
-        candidato.rol,
-        candidato.carrera,
-        String(candidato.anio),
-        this.obtenerTituloOferta(candidato.ofertaId),
-        ...candidato.habilidades
-      ].join(' '));
-
-      const coincideBusqueda =
-        !termino ||
-        contenidoBuscable.includes(termino);
-
-      return (
-        coincideEstado &&
-        coincideOferta &&
-        coincideBusqueda
-      );
-    });
-  }
-
-  // ==========================================
-  // COMPROBAR CANDIDATURA DE LA EMPRESA
-  // ==========================================
-
-  private obtenerCandidatoAutorizado(
-    candidatoId: number
-  ): CandidatoDemo | undefined {
-
-    return this.candidatos.find(
-      candidato => candidato.id === candidatoId
-    );
-  }
-
-  // ==========================================
-  // VER PERFIL
-  // ==========================================
-
-  abrirPerfil(candidato: CandidatoDemo): void {
-
-    const autorizado =
-      this.obtenerCandidatoAutorizado(candidato.id);
-
-    if (!autorizado) {
-      return;
-    }
-
-    this.candidatoSeleccionado = autorizado;
-    this.tipoDetalle = 'perfil';
-    this.mensajeEstado = '';
-
-    this.cerrarNotificaciones();
-  }
-
-  // ==========================================
-  // CONSULTAR CONTACTO
-  // No se implementa chat interno.
-  // ==========================================
-
-  abrirContacto(candidato: CandidatoDemo): void {
-
-    const autorizado =
-      this.obtenerCandidatoAutorizado(candidato.id);
-
-    if (!autorizado) {
-      return;
-    }
-
-    this.candidatoSeleccionado = autorizado;
-    this.tipoDetalle = 'contacto';
-    this.mensajeEstado = '';
-
-    this.cerrarNotificaciones();
-  }
-
-  // ==========================================
-  // CAMBIAR ESTADO LOCALMENTE
-  // ==========================================
-
-  actualizarEstado(
-    candidato: CandidatoDemo,
-    nuevoEstado: EstadoPostulacion
-  ): void {
-
-    const autorizado =
-      this.obtenerCandidatoAutorizado(candidato.id);
-
-    if (!autorizado) {
-      return;
-    }
-
-    if (!this.estadosPostulacion.includes(nuevoEstado)) {
-      return;
-    }
-
-    if (autorizado.estado === nuevoEstado) {
-      return;
-    }
-
-    autorizado.estado = nuevoEstado;
-
-    this.mensajeEstado =
-      `La postulación de ${autorizado.nombre} ` +
-      `cambió a «${nuevoEstado}». ` +
-      'El cambio solo se aplicó en esta demostración. ' +
-      'No se guardó en PostgreSQL ni se notificó al candidato.';
-  }
-
-  // ==========================================
-  // NUEVO: DESCARGAR CV DE DEMOSTRACIÓN
-  // ==========================================
-  // Se genera un PDF ficticio.
-  // No se descarga ningún CV real de un graduado.
-
-  descargarCV(candidato: CandidatoDemo): void {
-
-    const autorizado =
-      this.obtenerCandidatoAutorizado(candidato.id);
-
-    if (!autorizado) {
-      return;
-    }
-
-    try {
-
-      const lineas = [
-        'CURRICULUM VITAE - DEMOSTRACION',
-        'Portal de Seguimiento a Graduados - UES',
-        '',
-        'Documento ficticio para pruebas del sistema.',
-        '',
-        'Nombre: ' + autorizado.nombre,
-        'Perfil: ' + autorizado.rol,
-        'Carrera: ' + autorizado.carrera,
-        'Anio de graduacion: ' + autorizado.anio,
-        'Correo ficticio: ' + autorizado.correo,
-        '',
-        'Habilidades:',
-        ...autorizado.habilidades.map(
-          habilidad => '- ' + habilidad
-        ),
-        '',
-        'Oferta: ' +
-          this.obtenerTituloOferta(autorizado.ofertaId),
-        'Fecha de postulacion: ' +
-          autorizado.fechaPostulacion,
-        '',
-        'Este documento no es un curriculum real.'
-      ];
-
-      const archivo =
-        this.generarPDFDemostracion(lineas);
-
-      const url = URL.createObjectURL(archivo);
-
-      const enlace = document.createElement('a');
-
-      enlace.href = url;
-      enlace.download = autorizado.nombreCV;
-
-      document.body.appendChild(enlace);
-
-      enlace.click();
-      enlace.remove();
-
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 1000);
-
-      this.mensajeEstado =
-        'Se generó el CV PDF de demostración de ' +
-        autorizado.nombre +
-        '. El documento contiene información ficticia.';
-
-    } catch {
-
-      this.mensajeEstado =
-        'No se pudo generar el CV de demostración.';
-    }
-  }
-
-  // ==========================================
-  // GENERAR PDF DE DEMOSTRACIÓN
-  // Sin instalar bibliotecas adicionales.
-  // ==========================================
-
-  private generarPDFDemostracion(
-    lineas: string[]
-  ): Blob {
-
-    // Convertir a caracteres ASCII y proteger
-    // caracteres especiales del formato PDF.
-
-    const escaparTexto = (texto: string): string => {
-
-      return texto
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\x20-\x7E]/g, '?')
-        .replace(/\\/g, '\\\\')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)');
-    };
-
-    const contenido = [
-
-      'BT',
-      '/F1 12 Tf',
-      '54 740 Td',
-      '18 TL',
-
-      ...lineas.map(
-        (linea, indice) =>
-          (indice === 0 ? '' : 'T* ') +
-          '(' + escaparTexto(linea) + ') Tj'
-      ),
-
-      'ET'
-
-    ].join('\n') + '\n';
-
-    const objetos = [
-
-      '<< /Type /Catalog /Pages 2 0 R >>',
-
-      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-
-      '<< /Type /Page /Parent 2 0 R ' +
-      '/MediaBox [0 0 612 792] ' +
-      '/Resources << /Font << /F1 4 0 R >> >> ' +
-      '/Contents 5 0 R >>',
-
-      '<< /Type /Font /Subtype /Type1 ' +
-      '/BaseFont /Helvetica >>',
-
-      '<< /Length ' + contenido.length + ' >>\n' +
-      'stream\n' +
-      contenido +
-      'endstream'
-    ];
-
-    let pdf = '%PDF-1.4\n';
-
-    const posiciones: number[] = [0];
-
-    objetos.forEach((objeto, indice) => {
-
-      posiciones.push(pdf.length);
-
-      pdf +=
-        (indice + 1) + ' 0 obj\n' +
-        objeto +
-        '\nendobj\n';
-    });
-
-    const inicioXref = pdf.length;
-
-    pdf += 'xref\n';
-    pdf += '0 ' + posiciones.length + '\n';
-    pdf += '0000000000 65535 f \n';
-
-    posiciones.slice(1).forEach(posicion => {
-
-      pdf +=
-        String(posicion).padStart(10, '0') +
-        ' 00000 n \n';
-    });
-
-    pdf +=
-      'trailer\n' +
-      '<< /Size ' + posiciones.length +
-      ' /Root 1 0 R >>\n' +
-      'startxref\n' +
-      inicioXref +
-      '\n%%EOF\n';
-
-    return new Blob(
-      [pdf],
-      { type: 'application/pdf' }
-    );
-  }
-
-  // ==========================================
-  // CERRAR PERFIL O CONTACTO
-  // ==========================================
-
-  cerrarDetalle(): void {
-
-    this.candidatoSeleccionado = null;
-    this.tipoDetalle = null;
-    this.mensajeEstado = '';
-  }
-
-  // ==========================================
-  // CERRAR CON ESCAPE
-  // ==========================================
 
   @HostListener('document:keydown.escape')
   cerrarConEscape(): void {
-
     this.cerrarMenu();
     this.cerrarNotificaciones();
     this.cerrarSeguridad();
