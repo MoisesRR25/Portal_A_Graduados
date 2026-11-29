@@ -11,6 +11,7 @@ export interface Postulacion {
   idOferta: number;
   idGraduado: number;
   cargo?: string;
+  cargoOferta?: string;
   nombreEmpresa?: string;
   nombreGraduado?: string;
   fechaPostulacion: string;

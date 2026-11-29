@@ -100,6 +100,8 @@ export class Aprobaciones implements OnInit {
 
   private leerTotalHeader(headers: { get(name: string): string | null }, fallback: number): number {
     const rawTotal = headers.get('X-Total-Count');
+    if (rawTotal === null) return fallback;
+
     const parsed = Number(rawTotal);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   }

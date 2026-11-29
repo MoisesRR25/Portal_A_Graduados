@@ -67,6 +67,18 @@ export class Candidatos implements OnInit {
   pagina = 1;
   tamano = 20;
   totalCandidatosServidor = 0;
+
+  resumenPostulaciones = {
+    total: 0,
+    pendientes: 0,
+    enRevision: 0,
+    aceptadas: 0,
+    rechazadas: 0,
+    retiradas: 0,
+    activas: 0,
+    finalizadas: 0,
+    porOferta: [] as { idOferta: number; total: number }[]
+  };
   totalOfertasServidor = 0;
 
   textoBusqueda = '';
@@ -146,116 +158,72 @@ export class Candidatos implements OnInit {
     this.cargando = true;
     this.errorGeneral = '';
 
-    this.ofertasService
-      .listar({ idEmpresa: this.idEmpresa, pagina: 1, tamano: 100 })
-      .subscribe({
-        next: (ofertasResp) => {
-          const listaOfertas: Oferta[] = Array.isArray(ofertasResp?.body)
-            ? ofertasResp.body
-            : [];
-          const headerTotalOfertas = Number(ofertasResp?.headers.get('X-Total-Count'));
-          this.totalOfertasServidor =
-            Number.isFinite(headerTotalOfertas) && headerTotalOfertas >= 0
-              ? headerTotalOfertas
-              : listaOfertas.length;
+    const filtros = this.construirFiltrosPostulacion(
+      this.filtroOferta ?? undefined,
+      pagina,
+      tamano
+    );
 
-          this.ofertasEmpresa = listaOfertas.filter(
-            (o: Oferta) => o.idEmpresa === this.idEmpresa
-          );
+    filtros['idEmpresa'] = this.idEmpresa;
 
-          if (this.ofertasEmpresa.length === 0) {
-            this.candidatos = [];
-            this.totalCandidatosServidor = 0;
-            this.notificaciones = [];
-            this.cargando = false;
-            this.cdr.markForCheck();
-            return;
-          }
+    forkJoin({
+      ofertasResp: this.ofertasService.listar({
+        idEmpresa: this.idEmpresa,
+        pagina: 1,
+        tamano: 100
+      }),
+      postulacionesResp: this.postulacionesService.listar(filtros),
+      resumen: this.postulacionesService.resumen()
+    }).subscribe({
+      next: ({ ofertasResp, postulacionesResp, resumen }) => {
 
-          const ofertasAConsultar =
-            this.filtroOferta !== null
-              ? this.ofertasEmpresa.filter(o => o.idOferta === this.filtroOferta)
-              : this.ofertasEmpresa;
+        this.resumenPostulaciones = resumen;
 
-          if (ofertasAConsultar.length === 0) {
-            this.candidatos = [];
-            this.totalCandidatosServidor = 0;
-            this.notificaciones = [];
-            this.cargando = false;
-            this.cdr.markForCheck();
-            return;
-          }
+        this.ofertasEmpresa = ofertasResp.body ?? [];
 
-          const mapaOfertas = new Map<number, Oferta>(
-            this.ofertasEmpresa.map(o => [o.idOferta, o])
-          );
+        this.totalOfertasServidor = Number(
+          ofertasResp.headers.get('X-Total-Count') ??
+          this.ofertasEmpresa.length
+        );
 
-          const peticiones = ofertasAConsultar.map(oferta =>
-            this.postulacionesService
-              .listar(
-                this.construirFiltrosPostulacion(oferta.idOferta, pagina, tamano)
-              )
-              .pipe(catchError(() => of(null)))
-          );
+        const lista = postulacionesResp.body ?? [];
 
-          forkJoin(peticiones).subscribe({
-            next: (respuestas) => {
-              const listaRaw: Postulacion[] = [];
-              let sumaHeaders = 0;
-              let hayHeaderValido = false;
+        this.totalCandidatosServidor = Number(
+          postulacionesResp.headers.get('X-Total-Count') ??
+          lista.length
+        );
 
-              for (const resp of respuestas) {
-                if (resp?.body) {
-                  listaRaw.push(...resp.body);
-                }
-                const headerCount = Number(resp?.headers.get('X-Total-Count'));
-                if (Number.isFinite(headerCount) && headerCount >= 0) {
-                  sumaHeaders += headerCount;
-                  hayHeaderValido = true;
-                }
-              }
+        const mapaOfertas = new Map(
+          this.ofertasEmpresa.map(o => [o.idOferta, o])
+        );
 
-              const unicas = Array.from(
-                new Map(listaRaw.map(p => [p.idPostulacion, p])).values()
-              );
+        this.candidatos = lista.map((post, idx) =>
+          this.mapearCandidato(post, mapaOfertas, idx)
+        );
 
-              this.totalCandidatosServidor = hayHeaderValido
-                ? sumaHeaders
-                : unicas.length;
+        this.notificaciones = this.candidatos
+          .filter(c => c.estado === 'Pendiente')
+          .slice(0, 8)
+          .map(c => ({
+            id: c.idPostulacion,
+            idPostulacion: c.idPostulacion,
+            mensaje: `${c.nombreVisible} se postuló a «${c.tituloOferta}».`,
+            fecha: this.formatearFecha(c.fechaPostulacion),
+            leida: this.idsNotificacionesLeidas.has(c.idPostulacion)
+          }));
 
-              this.candidatos = unicas.map((post, idx) =>
-                this.mapearCandidato(post, mapaOfertas, idx)
-              );
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
 
-              this.notificaciones = this.candidatos
-                .filter(c => c.estado === 'Pendiente')
-                .slice(0, 8)
-                .map(c => ({
-                  id: c.idPostulacion,
-                  idPostulacion: c.idPostulacion,
-                  mensaje: `${c.nombreVisible} se postuló a «${c.tituloOferta}».`,
-                  fecha: this.formatearFecha(c.fechaPostulacion),
-                  leida: this.idsNotificacionesLeidas.has(c.idPostulacion)
-                }));
-
-              this.cargando = false;
-              this.cdr.markForCheck();
-            },
-            error: (e) => {
-              this.cargando = false;
-              this.errorGeneral =
-                e.error?.mensaje || 'No se pudieron cargar las postulaciones.';
-              this.cdr.markForCheck();
-            }
-          });
-        },
-        error: (e) => {
-          this.cargando = false;
-          this.errorGeneral =
-            e.error?.mensaje || 'No se pudieron cargar las ofertas de la empresa.';
-          this.cdr.markForCheck();
-        }
-      });
+      error: e => {
+        this.cargando = false;
+        this.errorGeneral =
+          e.error?.mensaje ||
+          'No se pudieron cargar los candidatos.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   irAPagina(nuevaPagina: number): void {
@@ -308,7 +276,7 @@ export class Candidatos implements OnInit {
       nombreVisible: nombreRaw,
       iniciales,
       color: this.coloresAvatar[indice % this.coloresAvatar.length],
-      tituloOferta: oferta?.cargo || post.cargo || `Oferta #${post.idOferta}`,
+      tituloOferta: oferta?.cargo || post.cargoOferta || post.cargo || `Oferta #${post.idOferta}`,
       habilidadesLista
     };
   }
@@ -372,23 +340,24 @@ export class Candidatos implements OnInit {
   }
 
   get totalPendientes(): number {
-    return this.candidatos.filter(c => c.estado === 'Pendiente').length;
+    return this.resumenPostulaciones.pendientes;
   }
 
   get totalEnRevision(): number {
-    return this.candidatos.filter(c => c.estado === 'En revision').length;
+    return this.resumenPostulaciones.enRevision;
   }
 
   get totalAceptadas(): number {
-    return this.candidatos.filter(c => c.estado === 'Aceptada').length;
+    return this.resumenPostulaciones.aceptadas;
   }
 
   get totalRechazadas(): number {
-    return this.candidatos.filter(c => c.estado === 'Rechazada').length;
+    return this.resumenPostulaciones.rechazadas;
   }
 
   contarCandidatosOferta(idOferta: number): number {
-    return this.candidatos.filter(c => c.idOferta === idOferta).length;
+    return this.resumenPostulaciones.porOferta
+      .find(o => o.idOferta === idOferta)?.total ?? 0;
   }
 
   onCambioFiltroOferta(): void {
@@ -422,26 +391,7 @@ export class Candidatos implements OnInit {
   }
 
   get candidatosFiltrados(): CandidatoVista[] {
-    const termino = this.normalizarTexto(this.busquedaAplicada);
-
-    return this.candidatos.filter(candidato => {
-      const coincideEstado =
-        this.filtroEstado === 'Todos' || candidato.estado === this.filtroEstado;
-
-      const coincideOferta =
-        this.filtroOferta === null || candidato.idOferta === this.filtroOferta;
-
-      const contenido = this.normalizarTexto([
-        candidato.nombreVisible,
-        candidato.tituloOferta,
-        candidato.nombreEmpresa || '',
-        ...candidato.habilidadesLista
-      ].join(' '));
-
-      const coincideBusqueda = !termino || contenido.includes(termino);
-
-      return coincideEstado && coincideOferta && coincideBusqueda;
-    });
+    return this.candidatos;
   }
 
   abrirPerfil(candidato: CandidatoVista): void {
@@ -525,6 +475,7 @@ export class Candidatos implements OnInit {
           }
 
           this.mensajeEstado = `Estado actualizado a «${this.formatearEstado(estadoFinal)}».`;
+          this.cargarDatos(this.pagina, this.tamano);
           this.cdr.markForCheck();
         },
         error: (e) => {

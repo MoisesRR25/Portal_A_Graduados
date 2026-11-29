@@ -141,6 +141,68 @@ namespace PortalGraduados.Api.Controllers
 
         [Authorize(Roles =
             Administrador + ",Graduado,Empresa")]
+        [HttpGet("resumen")]
+        public async Task<IActionResult> ObtenerResumen()
+        {
+            var registros = await ObtenerPostulacionesPermitidas()
+                .GroupBy(p => new
+                {
+                    p.Estado,
+                    p.IdOferta
+                })
+                .Select(g => new
+                {
+                    g.Key.Estado,
+                    g.Key.IdOferta,
+                    Total = g.Count()
+                })
+                .ToListAsync();
+
+            var pendientes = registros
+                .Where(p => p.Estado == Pendiente)
+                .Sum(p => p.Total);
+
+            var enRevision = registros
+                .Where(p => p.Estado == EnRevision)
+                .Sum(p => p.Total);
+
+            var aceptadas = registros
+                .Where(p => p.Estado == Aceptada)
+                .Sum(p => p.Total);
+
+            var rechazadas = registros
+                .Where(p => p.Estado == Rechazada)
+                .Sum(p => p.Total);
+
+            var retiradas = registros
+                .Where(p => p.Estado == Retirada)
+                .Sum(p => p.Total);
+
+            var porOferta = registros
+                .GroupBy(p => p.IdOferta)
+                .Select(g => new
+                {
+                    idOferta = g.Key,
+                    total = g.Sum(p => p.Total)
+                })
+                .ToList();
+
+            return Ok(new
+            {
+                total = registros.Sum(p => p.Total),
+                pendientes,
+                enRevision,
+                aceptadas,
+                rechazadas,
+                retiradas,
+                activas = pendientes + enRevision,
+                finalizadas = aceptadas + rechazadas + retiradas,
+                porOferta
+            });
+        }
+
+        [Authorize(Roles =
+            Administrador + ",Graduado,Empresa")]
         [HttpGet]
         public async Task<ActionResult<IEnumerable<PostulacionDto>>>
             Listar(
@@ -149,6 +211,7 @@ namespace PortalGraduados.Api.Controllers
                 [FromQuery] int? idEmpresa,
                 [FromQuery] string? estado,
                 [FromQuery] string? grupo,
+                [FromQuery] string? busqueda,
                 [FromQuery] int pagina = 1,
                 [FromQuery] int tamano = 20)
         {
@@ -211,6 +274,24 @@ namespace PortalGraduados.Api.Controllers
 
                 consulta = consulta.Where(p =>
                     p.Estado == valor);
+            }
+
+            if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                var valor = busqueda.Trim().ToLower();
+
+                consulta = consulta.Where(p =>
+                    p.Oferta.Cargo.ToLower().Contains(valor) ||
+                    p.Oferta.Empresa.NombreComercial
+                        .ToLower().Contains(valor) ||
+                    p.Oferta.Modalidad.ToLower().Contains(valor) ||
+                    p.Estado.ToLower().Contains(valor) ||
+                    (p.Graduado.Nombres + " " + p.Graduado.Apellidos)
+                        .ToLower().Contains(valor) ||
+                    _context.GraduadoHabilidades.Any(gh =>
+                        gh.IdGraduado == p.IdGraduado &&
+                        gh.Habilidad.NombreHabilidad
+                            .ToLower().Contains(valor)));
             }
 
             var total = await consulta.CountAsync();

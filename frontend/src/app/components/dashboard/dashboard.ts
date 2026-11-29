@@ -40,6 +40,18 @@ export class Dashboard implements OnInit {
   habilidades: Habilidad[] = [];
 
   postulaciones: Postulacion[] = [];
+
+  resumenPostulaciones = {
+    total: 0,
+    pendientes: 0,
+    enRevision: 0,
+    aceptadas: 0,
+    rechazadas: 0,
+    retiradas: 0,
+    activas: 0,
+    finalizadas: 0,
+    porOferta: [] as { idOferta: number; total: number }[]
+  };
   ofertasRecomendadas: OfertaRecomendada[] = [];
   totalOfertasServidor = 0;
 
@@ -83,6 +95,7 @@ export class Dashboard implements OnInit {
       proyectos: this.graduadosService
         .listarProyectos(this.idGraduado)
         .pipe(catchError(() => of([] as Proyecto[]))),
+      resumenPostulaciones: this.postulacionesService.resumen(),
       postulacionesResp: this.postulacionesService
         .listar({ idGraduado: this.idGraduado })
         .pipe(catchError(() => of(null))),
@@ -110,6 +123,7 @@ export class Dashboard implements OnInit {
             experiencias,
             proyectos,
             postulacionesResp,
+            resumenPostulaciones,
             ofertasResp,
             ofertasAfinesResp,
             notificacionesResp,
@@ -120,6 +134,7 @@ export class Dashboard implements OnInit {
             this.experiencias = experiencias;
             this.proyectos = proyectos;
             this.postulaciones = postulacionesResp?.body ?? [];
+            this.resumenPostulaciones = resumenPostulaciones;
 
             const listaOfertas: Oferta[] = Array.isArray(ofertasResp?.body)
               ? ofertasResp.body
@@ -295,17 +310,15 @@ export class Dashboard implements OnInit {
 
   // Métricas de postulaciones
   get totalPostulaciones(): number {
-    return this.postulaciones.length;
+    return this.resumenPostulaciones.total;
   }
 
   get totalEnRevision(): number {
-    return this.postulaciones.filter(
-      p => p.estado === 'Pendiente' || p.estado === 'En revision'
-    ).length;
+    return this.resumenPostulaciones.enRevision;
   }
 
   get totalAceptadas(): number {
-    return this.postulaciones.filter(p => p.estado === 'Aceptada').length;
+    return this.resumenPostulaciones.aceptadas;
   }
 
   formatearModalidad(modalidad: string): string {

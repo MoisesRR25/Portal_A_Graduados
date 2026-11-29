@@ -61,7 +61,8 @@ namespace PortalGraduados.Api.Controllers
                     g.Usuario.EstadoCuenta);
 
             var graduadosPendientes =
-                totalGraduados - graduadosVerificados;
+                await _context.Graduados.CountAsync(g =>
+                    !g.Verificado);
 
             var totalEmpresas =
                 await _context.Empresas.CountAsync();
@@ -102,6 +103,10 @@ namespace PortalGraduados.Api.Controllers
 
             var totalReportes =
                 await _context.ReportesOferta.CountAsync();
+
+            var reportesPendientes =
+                await _context.ReportesOferta.CountAsync(r =>
+                    r.Oferta.Estado == "En revision");
 
             var totalCargas =
                 await _context.CargasPerfiles.CountAsync();
@@ -153,6 +158,13 @@ namespace PortalGraduados.Api.Controllers
 
                 totalPostulaciones,
                 totalReportes,
+                reportesPendientes,
+
+                totalPendientes =
+                    graduadosPendientes +
+                    empresasPendientes +
+                    ofertasPendientes +
+                    reportesPendientes,
                 totalCargas,
 
                 empleados,
@@ -279,6 +291,23 @@ namespace PortalGraduados.Api.Controllers
         // ==========================================
         // POSTULACIONES POR OFERTA
         // ==========================================
+
+        [HttpGet("ofertas-estado")]
+        public async Task<IActionResult> OfertasPorEstado()
+        {
+            var resultado = await _context.Ofertas
+                .AsNoTracking()
+                .GroupBy(o => o.Estado)
+                .Select(g => new
+                {
+                    estado = g.Key,
+                    total = g.Count()
+                })
+                .OrderByDescending(g => g.total)
+                .ToListAsync();
+
+            return Ok(resultado);
+        }
 
         [HttpGet("ofertas")]
         public async Task<IActionResult> PorOferta(

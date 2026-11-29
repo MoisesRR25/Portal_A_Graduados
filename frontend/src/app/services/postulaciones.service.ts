@@ -10,6 +10,18 @@ import {
   Postulacion
 } from '../models/postulacion.model';
 
+export interface ResumenPostulaciones {
+  total: number;
+  pendientes: number;
+  enRevision: number;
+  aceptadas: number;
+  rechazadas: number;
+  retiradas: number;
+  activas: number;
+  finalizadas: number;
+  porOferta: { idOferta: number; total: number }[];
+}
+
 export interface FiltrosPostulacionesApi {
   pagina?: number;
   tamano?: number;
@@ -63,6 +75,12 @@ export class PostulacionesService {
       params,
       observe: 'response'
     });
+  }
+
+  resumen(): Observable<ResumenPostulaciones> {
+    return this.http.get<ResumenPostulaciones>(
+      `${this.url}/resumen`
+    );
   }
 
   obtener(idPostulacion: number): Observable<Postulacion> {

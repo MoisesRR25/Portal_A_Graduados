@@ -33,7 +33,7 @@ type GrupoEstadistica =
   | 'areas'
   | 'anios'
   | 'postulaciones'
-  | 'ofertas';
+  | 'ofertas-estado';
 
 @Component({
   selector: 'app-panel-general',
@@ -77,6 +77,8 @@ export class PanelGeneral implements OnInit {
   postulacionesPorEstado: ConteoItem[] = [];
   ofertasPorEstado: ConteoItem[] = [];
 
+  graduadosPendientes = 0;
+  reportesPendientes = 0;
   empresasPendientes = 0;
   ofertasPendientes = 0;
 
@@ -119,22 +121,17 @@ export class PanelGeneral implements OnInit {
       this.consultarGrupo('areas'),
       this.consultarGrupo('anios'),
       this.consultarGrupo('postulaciones'),
-      this.consultarGrupo('ofertas')
+      this.consultarGrupo('ofertas-estado')
     ];
 
     forkJoin({
-      resumen: this.http
-        .get<unknown>(`${API_URL}/estadisticas/resumen`)
-        .pipe(catchError(() => of(null))),
-      listaGrupos: forkJoin(grupos$),
-      empresasPendientes: this.http
-        .get<unknown>(`${API_URL}/empresas?aprobada=false`)
-        .pipe(catchError(() => of([] as unknown[]))),
-      ofertasRevision: this.http
-        .get<unknown>(`${API_URL}/ofertas?estado=En%20revision`)
-        .pipe(catchError(() => of([] as unknown[])))
+      resumen: this.http.get<unknown>(
+        `${API_URL}/estadisticas/resumen`
+      ),
+      listaGrupos: forkJoin(grupos$)
     }).subscribe({
-      next: ({ resumen, listaGrupos, empresasPendientes, ofertasRevision }) => {
+      next: ({ resumen, listaGrupos }) => {
+
         const resObj = (resumen && typeof resumen === 'object'
           ? resumen
           : {}) as Record<string, unknown>;
@@ -161,20 +158,16 @@ export class PanelGeneral implements OnInit {
         this.ofertasPorEstado = this.normalizarItems(rawOfertas, 'Ofertas');
 
         const totalGraduados =
-          this.extraerNumero(resObj, ['totalGraduados', 'graduados', 'graduadosRegistrados']) ||
-          this.sumarCantidades(this.graduadosPorAnio) ||
-          this.sumarCantidades(this.estadosLaborales);
+          this.extraerNumero(resObj, ['totalGraduados']);
 
         const totalVerificados =
-          this.extraerNumero(resObj, ['graduadosVerificados', 'verificados', 'totalVerificados']) ||
-          this.sumarCantidades(this.estadosAcademicos);
+          this.extraerNumero(resObj, ['graduadosVerificados']);
 
         const totalEmpresas =
-          this.extraerNumero(resObj, ['totalEmpresas', 'empresas', 'empresasAliadas']);
+          this.extraerNumero(resObj, ['totalEmpresas']);
 
         const totalOfertas =
-          this.extraerNumero(resObj, ['totalOfertas', 'ofertas', 'ofertasActivas']) ||
-          this.sumarCantidades(this.ofertasPorEstado);
+          this.extraerNumero(resObj, ['totalOfertas']);
 
         this.indicadores = [
           {
@@ -203,21 +196,18 @@ export class PanelGeneral implements OnInit {
           }
         ];
 
-        this.empresasPendientes = Array.isArray(empresasPendientes)
-          ? empresasPendientes.length
-          : 0;
-        this.ofertasPendientes = Array.isArray(ofertasRevision)
-          ? ofertasRevision.length
-          : 0;
+        this.graduadosPendientes =
+          this.extraerNumero(resObj, ['graduadosPendientes']);
 
-        if (
-          !resumen &&
-          this.graduadosPorAnio.length === 0 &&
-          this.estadosLaborales.length === 0 &&
-          this.areasEmpleabilidad.length === 0
-        ) {
-          this.errorGeneral = 'No se pudieron cargar las estadísticas desde la API.';
-        }
+        this.empresasPendientes =
+          this.extraerNumero(resObj, ['empresasPendientes']);
+
+        this.ofertasPendientes =
+          this.extraerNumero(resObj, ['ofertasPendientes']);
+
+        this.reportesPendientes =
+          this.extraerNumero(resObj, ['reportesPendientes']);
+
 
         this.cargando = false;
         this.cdr.markForCheck();
@@ -320,11 +310,28 @@ export class PanelGeneral implements OnInit {
   }
 
   get totalPendientes(): number {
-    return this.empresasPendientes + this.ofertasPendientes;
+    return this.graduadosPendientes +
+      this.empresasPendientes +
+      this.ofertasPendientes +
+      this.reportesPendientes;
   }
 
   get pendientes(): PendienteAprobacion[] {
     return [
+      {
+        titulo: `${this.graduadosPendientes} graduados`,
+        descripcion: 'Pendientes de verificación',
+        cantidad: this.graduadosPendientes,
+        icono: '👥',
+        color: 'icon-pink'
+      },
+      {
+        titulo: `${this.reportesPendientes} reportes`,
+        descripcion: 'Ofertas reportadas',
+        cantidad: this.reportesPendientes,
+        icono: '⚠️',
+        color: 'icon-amber'
+      },
       {
         titulo: `${this.empresasPendientes} empresas`,
         descripcion: 'Esperando verificación',
@@ -420,6 +427,8 @@ export class PanelGeneral implements OnInit {
       ...this.ofertasPorEstado.map(ofe => [ofe.etiqueta, String(ofe.cantidad)]),
       [],
       ['APROBACIONES PENDIENTES', 'CANTIDAD'],
+      ['Graduados', String(this.graduadosPendientes)],
+      ['Reportes', String(this.reportesPendientes)],
       ['Empresas', String(this.empresasPendientes)],
       ['Ofertas laborales', String(this.ofertasPendientes)]
     ];

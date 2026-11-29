@@ -60,6 +60,18 @@ export class MisPostulaciones implements OnInit {
   pagina = 1;
   tamano = 20;
   totalPostulacionesServidor = 0;
+
+  resumenPostulaciones = {
+    total: 0,
+    pendientes: 0,
+    enRevision: 0,
+    aceptadas: 0,
+    rechazadas: 0,
+    retiradas: 0,
+    activas: 0,
+    finalizadas: 0,
+    porOferta: [] as { idOferta: number; total: number }[]
+  };
   totalOfertasServidor = 0;
 
   // Búsqueda y filtros
@@ -116,6 +128,7 @@ export class MisPostulaciones implements OnInit {
       perfil: this.graduadosService
         .obtener(this.idGraduado)
         .pipe(catchError(() => of(null))),
+      resumenPostulaciones: this.postulacionesService.resumen(),
       postulacionesResp: this.postulacionesService.listar(
         this.obtenerParametrosFiltro()
       ),
@@ -123,7 +136,8 @@ export class MisPostulaciones implements OnInit {
         .listar({ pagina: 1, tamano: 100 })
         .pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ perfil, postulacionesResp, ofertasResp }) => {
+      next: ({ perfil, postulacionesResp, ofertasResp, resumenPostulaciones }) => {
+        this.resumenPostulaciones = resumenPostulaciones;
         if (perfil) {
           this.graduado = perfil.graduado;
         }
@@ -189,7 +203,7 @@ export class MisPostulaciones implements OnInit {
     indice: number
   ): PostulacionVista {
     const empresa = p.nombreEmpresa || oferta?.nombreEmpresa || 'Empresa';
-    const puesto = p.cargo || oferta?.cargo || `Oferta #${p.idOferta}`;
+    const puesto = p.cargoOferta || p.cargo || oferta?.cargo || `Oferta #${p.idOferta}`;
     const palabras = empresa.trim().split(/\s+/).filter(Boolean);
     const iniciales =
       palabras.length >= 2
@@ -216,31 +230,27 @@ export class MisPostulaciones implements OnInit {
 
   // Totales del servidor y conteos de la página cargada
   get totalPostulaciones(): number {
-    return this.totalPostulacionesServidor;
+    return this.resumenPostulaciones.total;
   }
 
   get totalRevision(): number {
-    return this.postulaciones.filter(
-      p => p.estado === 'Pendiente' || p.estado === 'En revision'
-    ).length;
+    return this.resumenPostulaciones.activas;
   }
 
   get totalAceptadas(): number {
-    return this.postulaciones.filter(p => p.estado === 'Aceptada').length;
+    return this.resumenPostulaciones.aceptadas;
   }
 
   get totalRechazadas(): number {
-    return this.postulaciones.filter(p => p.estado === 'Rechazada').length;
+    return this.resumenPostulaciones.rechazadas;
   }
 
   get totalActivas(): number {
-    return this.totalRevision;
+    return this.resumenPostulaciones.activas;
   }
 
   get totalFinalizadas(): number {
-    return this.totalAceptadas +
-      this.totalRechazadas +
-      this.postulaciones.filter(p => p.estado === 'Retirada').length;
+    return this.resumenPostulaciones.finalizadas;
   }
 
   // Normalizar texto
@@ -267,26 +277,7 @@ export class MisPostulaciones implements OnInit {
 
   // Búsqueda y orden sobre la página actual
   get postulacionesFiltradas(): PostulacionVista[] {
-    const texto = this.normalizar(this.busqueda);
-
-    return this.postulaciones
-      .filter(postulacion => {
-        const contenido = this.normalizar(
-          [
-            postulacion.empresa,
-            postulacion.puesto,
-            postulacion.modalidad,
-            this.formatearEstado(postulacion.estado)
-          ].join(' ')
-        );
-
-        return !texto || contenido.includes(texto);
-      })
-      .sort(
-        (a, b) =>
-          Date.parse(b.fechaPostulacion) - Date.parse(a.fechaPostulacion) ||
-          b.idPostulacion - a.idPostulacion
-      );
+    return this.postulaciones;
   }
 
   seleccionarFiltro(filtro: FiltroPostulaciones): void {
