@@ -115,8 +115,9 @@ namespace PortalGraduados.Api.Controllers
                 await _context.ReportesOferta.CountAsync();
 
             var reportesPendientes =
-                await _context.ReportesOferta.CountAsync(r =>
-                    r.Oferta.Estado == "En revision");
+                await ReportesRevisionDb
+                    .Pendientes(_context)
+                    .CountAsync();
 
             var totalCargas =
                 await _context.CargasPerfiles.CountAsync();

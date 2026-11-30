@@ -51,11 +51,12 @@ export class ReportesService {
   }
 
   crear(d: CrearReporteDto): Observable<Reporte> {
-    if (!this.esAdministrador()) {
+    if (this.obtenerRolNormalizado() !== 'graduado') {
       return throwError(
-        () => new Error('Acceso denegado: solo el administrador puede generar reportes.')
+        () => new Error('Solo los graduados pueden reportar ofertas.')
       );
     }
+
     return this.http.post<Reporte>(this.url, d);
   }
 

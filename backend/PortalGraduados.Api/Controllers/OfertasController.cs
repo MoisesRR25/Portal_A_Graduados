@@ -859,6 +859,58 @@ namespace PortalGraduados.Api.Controllers
                 administrador
             );
 
+            var idsReportesPendientes =
+                ReportesRevisionDb.Pendientes(_context);
+
+            var reportesPendientes =
+                await _context.ReportesOferta
+                    .Where(r =>
+                        r.IdOferta == id &&
+                        idsReportesPendientes.Contains(r.IdReporte))
+                    .ToListAsync();
+
+            var reporteAceptado = !dto.Aprobada!.Value;
+
+            var estadoReporte = reporteAceptado
+                ? "Aceptado"
+                : "Descartado";
+
+            foreach (var reporte in reportesPendientes)
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE public.reporte_oferta
+                    SET estado_revision = {estadoReporte}
+                    WHERE id_reporte = {reporte.IdReporte}
+                      AND estado_revision = 'Pendiente'
+                    """);
+
+                await HistorialAprobacionesDb.Registrar(
+                    _context,
+                    "Reporte",
+                    reporte.IdReporte,
+                    oferta.Cargo,
+                    oferta.Empresa.NombreComercial,
+                    reporteAceptado,
+                    reporteAceptado
+                        ? null
+                        : "La oferta fue aprobada tras la revision administrativa.",
+                    administrador
+                );
+
+                _context.Notificaciones.Add(new Notificacion
+                {
+                    IdUsuario = reporte.IdUsuario,
+                    Tipo = "Reporte",
+                    Mensaje = reporteAceptado
+                        ? $"Tu reporte sobre '{oferta.Cargo}' fue aceptado."
+                        : $"Tu reporte sobre '{oferta.Cargo}' fue descartado tras la revision.",
+                    Fecha = ahora,
+                    Leida = false
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
             await NotificarGraduadosAfinesAsync(oferta);
 
             await transaccion.CommitAsync();
@@ -884,6 +936,16 @@ namespace PortalGraduados.Api.Controllers
             if (!await PuedeGestionarOferta(id))
                 return Forbid();
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_oferta AS "Value"
+                FROM public.oferta
+                WHERE id_oferta = {id}
+                FOR UPDATE
+                """).ToListAsync();
+
             var oferta = await _context.Ofertas.FindAsync(id);
 
             if (oferta is null)
@@ -901,6 +963,8 @@ namespace PortalGraduados.Api.Controllers
             oferta.Estado = Cerrada;
 
             await _context.SaveChangesAsync();
+
+            await transaccion.CommitAsync();
 
             var respuesta = await _context.Ofertas
                 .AsNoTracking()

@@ -35,5 +35,7 @@ namespace PortalGraduados.Api.DTOs
         public DateTime FechaReporte { get; set; }
 
         public string EstadoOferta { get; set; } = string.Empty;
+
+        public string EstadoReporte { get; set; } = "Pendiente";
     }
 }

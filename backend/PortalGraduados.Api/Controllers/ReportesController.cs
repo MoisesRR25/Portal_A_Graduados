@@ -58,6 +58,16 @@ namespace PortalGraduados.Api.Controllers
                 });
             }
 
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync();
+
+            await _context.Database.SqlQuery<int>($"""
+                SELECT id_oferta AS "Value"
+                FROM public.oferta
+                WHERE id_oferta = {dto.IdOferta}
+                FOR UPDATE
+                """).ToListAsync();
+
             var oferta = await _context.Ofertas
                 .Include(o => o.Empresa)
                 .ThenInclude(e => e.Usuario)
@@ -155,6 +165,8 @@ namespace PortalGraduados.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            await transaccion.CommitAsync();
+
             return StatusCode(
                 StatusCodes.Status201Created,
                 new ReporteOfertaDto
@@ -202,10 +214,19 @@ namespace PortalGraduados.Api.Controllers
                     r.IdOferta == idOferta.Value);
             }
 
+            var pendientes = ReportesRevisionDb
+                .Pendientes(_context);
+
+            var aceptados = ReportesRevisionDb
+                .PorEstado(_context, "Aceptado");
+
+            var descartados = ReportesRevisionDb
+                .PorEstado(_context, "Descartado");
+
             if (soloPendientes)
             {
                 consulta = consulta.Where(r =>
-                    r.Oferta.Estado == "En revision");
+                    pendientes.Contains(r.IdReporte));
             }
 
             var total = await consulta.CountAsync();
@@ -228,7 +249,15 @@ namespace PortalGraduados.Api.Controllers
                         r.Oferta.Empresa.NombreComercial,
                     Motivo = r.Motivo,
                     FechaReporte = r.FechaReporte,
-                    EstadoOferta = r.Oferta.Estado
+                    EstadoOferta = r.Oferta.Estado,
+                    EstadoReporte =
+                        pendientes.Contains(r.IdReporte)
+                            ? "Pendiente"
+                            : aceptados.Contains(r.IdReporte)
+                                ? "Aceptado"
+                                : descartados.Contains(r.IdReporte)
+                                    ? "Descartado"
+                                    : "ResueltoAnterior"
                 })
                 .ToListAsync();
 
@@ -243,6 +272,15 @@ namespace PortalGraduados.Api.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> ObtenerPorId(int id)
         {
+            var pendientes = ReportesRevisionDb
+                .Pendientes(_context);
+
+            var aceptados = ReportesRevisionDb
+                .PorEstado(_context, "Aceptado");
+
+            var descartados = ReportesRevisionDb
+                .PorEstado(_context, "Descartado");
+
             var reporte = await _context.ReportesOferta
                 .AsNoTracking()
                 .Where(r => r.IdReporte == id)
@@ -256,7 +294,15 @@ namespace PortalGraduados.Api.Controllers
                         r.Oferta.Empresa.NombreComercial,
                     Motivo = r.Motivo,
                     FechaReporte = r.FechaReporte,
-                    EstadoOferta = r.Oferta.Estado
+                    EstadoOferta = r.Oferta.Estado,
+                    EstadoReporte =
+                        pendientes.Contains(r.IdReporte)
+                            ? "Pendiente"
+                            : aceptados.Contains(r.IdReporte)
+                                ? "Aceptado"
+                                : descartados.Contains(r.IdReporte)
+                                    ? "Descartado"
+                                    : "ResueltoAnterior"
                 })
                 .FirstOrDefaultAsync();
 

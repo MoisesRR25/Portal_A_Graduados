@@ -449,8 +449,7 @@
                 </button>
 
                 @if (
-                  solicitud.estado === 'Pendiente' &&
-                  solicitud.tipo !== 'Reporte'
+                  solicitud.estado === 'Pendiente'
                 ) {
 
                   <button
@@ -461,7 +460,7 @@
                       solicitarAccion(solicitud, 'Rechazar')
                     "
                   >
-                    Rechazar
+                    {{ solicitud.tipo === 'Reporte' ? 'Aceptar reporte' : 'Rechazar' }}
                   </button>
 
                   <button
@@ -474,7 +473,7 @@
                   >
                     {{ solicitud.requiereActivacion
   ? 'Generar activación'
-  : '✓ Aprobar' }}
+  : solicitud.tipo === 'Reporte' ? 'Descartar reporte' : '✓ Aprobar' }}
                   </button>
 
                 }
@@ -694,8 +693,7 @@
         <div class="modal-actions">
 
           @if (
-            solicitud.estado === 'Pendiente' &&
-            solicitud.tipo !== 'Reporte'
+            solicitud.estado === 'Pendiente'
           ) {
 
             <button
@@ -706,7 +704,7 @@
                 solicitarAccion(solicitud, 'Rechazar')
               "
             >
-              Rechazar
+              {{ solicitud.tipo === 'Reporte' ? 'Aceptar reporte' : 'Rechazar' }}
             </button>
 
             <button
@@ -719,7 +717,7 @@
             >
               {{ solicitud.requiereActivacion
   ? 'Generar activación'
-  : '✓ Aprobar' }}
+  : solicitud.tipo === 'Reporte' ? 'Descartar reporte' : '✓ Aprobar' }}
             </button>
 
           }
@@ -787,11 +785,15 @@
 
             {{ solicitud.requiereActivacion
   ? 'Verifica la identidad antes de generar el código.'
-  : '¿Confirmas aprobar esta solicitud en el servidor?' }}
+  : solicitud.tipo === 'Reporte'
+    ? '¿Confirmas descartar el reporte y volver a publicar la oferta?'
+    : '¿Confirmas aprobar esta solicitud en el servidor?' }}
 
           } @else {
 
-            ¿Confirmas rechazar esta solicitud en el servidor?
+            {{ solicitud.tipo === 'Reporte'
+  ? '¿Confirmas aceptar el reporte y rechazar la oferta?'
+  : '¿Confirmas rechazar esta solicitud en el servidor?' }}
 
           }
 

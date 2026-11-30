@@ -22,6 +22,7 @@ interface SolicitudAprobacion {
   estado: PestanaAprobacion;
   motivoRechazo: string;
   requiereActivacion?: boolean;
+  idOferta?: number;
   administrador?: string;
   idHistorial?: number;
 }
@@ -372,12 +373,13 @@ export class Aprobaciones implements OnInit {
       const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
       const id = this.resolverId(obj, ['idReporte', 'id'], idx + 1);
       const motivo = String(obj['motivo'] ?? obj['tipoReporte'] ?? `Reporte #${id}`);
-      const detalle = String(obj['descripcion'] ?? obj['referencia'] ?? 'Pendiente de revisión');
+      const detalle = `${obj['cargo'] ?? 'Oferta'} - ${obj['empresa'] ?? 'Empresa'}`;
       const fecha = String(obj['fechaReporte'] ?? obj['fechaCreacion'] ?? 'Pendiente');
 
       return {
         clave: `Reporte-${id}`,
         id,
+        idOferta: Number(obj['idOferta'] ?? 0),
         tipo: 'Reporte',
         titulo: motivo,
         dato: detalle,
@@ -534,6 +536,31 @@ export class Aprobaciones implements OnInit {
       return;
     }
 
+    if (solicitud.tipo === 'Reporte') {
+
+      if (!solicitud.idOferta) {
+        this.errorMotivo = 'No se encontro la oferta reportada.';
+        return;
+      }
+
+      this.enviandoAccion = true;
+
+      this.http.put(
+        `${API_URL}/ofertas/${solicitud.idOferta}/revision`,
+        {
+          aprobada,
+          motivo: aprobada ? null : motivo
+        }
+      ).subscribe({
+        next: () => this.finalizarAccion(
+          solicitud, accion, motivo
+        ),
+        error: e => this.manejarErrorAccion(e)
+      });
+
+      return;
+    }
+
     if (solicitud.tipo === 'Oferta') {
       this.enviandoAccion = true;
       this.http
@@ -607,7 +634,11 @@ export class Aprobaciones implements OnInit {
 
 
     this.mensajeResultado =
-      accion === 'Aprobar'
+      solicitud.tipo === 'Reporte'
+        ? accion === 'Aprobar'
+          ? 'Reporte descartado. La oferta fue aprobada.'
+          : 'Reporte aceptado. La oferta fue rechazada.'
+        : accion === 'Aprobar'
         ? `La solicitud "${solicitud.titulo}" fue aprobada correctamente.`
         : `La solicitud "${solicitud.titulo}" fue rechazada correctamente.`;
 
