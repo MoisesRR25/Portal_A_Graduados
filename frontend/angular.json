@@ -33,8 +33,7 @@
             "security": {
               "allowedHosts": [
                 "localhost",
-                "127.0.0.1",
-                "192.168.1.95"
+                "127.0.0.1"
               ]
             },
             "ssr": {
@@ -78,11 +77,10 @@
           "defaultConfiguration": "development",
           "options": {
             "proxyConfig": "proxy.conf.json",
-            "host": "0.0.0.0",
+            "host": "localhost",
             "allowedHosts": [
               "localhost",
-              "127.0.0.1",
-              "192.168.1.95"
+              "127.0.0.1"
             ]
           }
         },

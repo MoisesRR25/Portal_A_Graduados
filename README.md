@@ -1,59 +1,254 @@
-# PortalDeSeguimientoGraduados
+# Portal de Seguimiento a Graduados y Bolsa de Trabajo
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.7.
+Universidad de El Salvador
+Facultad Multidisciplinaria Oriental
+Ingenieria de Sistemas Informaticos
 
-## Development server
+## Descripcion
 
-To start a local development server, run:
+Sistema de seguimiento de graduados y vinculacion laboral
+con tres roles: graduado, empresa y administrador de la Escuela.
 
-```bash
-ng serve
-```
+## Tecnologias
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Angular 22
+- TypeScript
+- ASP.NET Core 10
+- Entity Framework Core
+- PostgreSQL 18
+- Docker Compose
+- JWT
+- Mailpit
 
-## Code scaffolding
+## Organizacion del proyecto
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+- frontend/: interfaz Angular.
+- backend/: API REST, entidades y migraciones.
+- infra/: infraestructura Docker y scripts de inicio.
+- database/: scripts SQL y pruebas de base de datos.
+- docs/: documentacion del proyecto.
 
-```bash
-ng generate component component-name
-```
+## Requisitos
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- Git.
+- Docker Desktop con Docker Compose.
+- Node.js 26.9.0.
+- npm.
+- PowerShell 7.
 
-```bash
-ng generate --help
-```
+El SDK de .NET 10 es opcional cuando se utiliza Docker.
 
-## Building
+## 1. Descargar el proyecto
 
-To build the project run:
+    git clone https://github.com/MoisesRR25/Portal_A_Graduados.git
+    cd Portal_A_Graduados
 
-```bash
-ng build
-```
+## 2. Configurar las variables de entorno
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Desde la raiz del proyecto:
 
-## Running unit tests
+    Copy-Item infra/.env.example infra/.env
+    notepad infra/.env
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Completar todas las contrasenas y la clave JWT.
+Utilizar contrasenas diferentes y seguras.
 
-```bash
-ng test
-```
+Para generar una clave JWT:
 
-## Running end-to-end tests
+    [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 
-For end-to-end (e2e) testing, run:
+Copiar el resultado en JWT_KEY.
 
-```bash
-ng e2e
-```
+La contrasena del administrador debe contener
+entre 12 y 128 caracteres.
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Nunca publicar el archivo infra/.env.
 
-## Additional Resources
+No reemplazar el archivo .env si ya existe
+una instalacion configurada.
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+## 3. Iniciar Docker, API y PostgreSQL
+
+Abrir Docker Desktop.
+
+Desde la raiz del proyecto:
+
+    cd infra
+    docker compose -p infra up -d --build postgres mailpit api
+    docker compose -p infra ps
+
+La API aplica automaticamente las migraciones.
+
+En una base nueva se crea el administrador
+inicial configurado en el archivo .env.
+
+## 4. Comprobar la conexion
+
+    Invoke-RestMethod http://localhost:8080/health/database
+
+La respuesta debe indicar una conexion exitosa
+con PostgreSQL.
+
+## 5. Iniciar Angular
+
+Abrir otra terminal desde la raiz del proyecto:
+
+    cd frontend
+    npm ci
+    npm start
+
+Abrir en el navegador:
+
+http://localhost:4200
+
+## 6. Acceso desde el celular
+
+Detener cualquier servidor Angular anterior.
+
+Desde la raiz del proyecto:
+
+    pwsh -ExecutionPolicy Bypass -File infra/iniciar-frontend.ps1 -Lan
+
+El script detecta la direccion IPv4 de la red Wi-Fi
+y muestra el enlace para acceder desde el celular.
+
+Si no detecta la direccion automaticamente:
+
+    ipconfig
+
+Ejecutar el script proporcionando la IPv4 correspondiente:
+
+    pwsh -ExecutionPolicy Bypass -File infra/iniciar-frontend.ps1 -Lan -Ip 192.168.1.100
+
+La direccion anterior es solamente un ejemplo.
+
+Ambos dispositivos deben estar conectados
+a la misma red privada de confianza.
+
+La red debe permitir comunicacion entre dispositivos.
+
+El script restaura la configuracion original de Angular
+cuando finaliza normalmente.
+
+## 7. Servicios locales
+
+| Servicio | Direccion |
+| --- | --- |
+| Angular | http://localhost:4200 |
+| API REST | http://localhost:8080 |
+| PostgreSQL | localhost:5438 |
+| Mailpit | http://localhost:8025 |
+| PgAdmin opcional | http://localhost:5050 |
+
+Para iniciar PgAdmin desde infra:
+
+    docker compose -p infra up -d pgadmin
+
+## 8. Funcionalidades principales
+
+### Graduado
+
+- Registro y verificacion de correo.
+- Activacion de cuenta.
+- Gestion del perfil profesional.
+- Experiencia laboral y proyectos.
+- Gestion de habilidades.
+- Busqueda de ofertas laborales.
+- Filtros de oportunidades.
+- Postulaciones.
+- Carga de curriculum.
+- Historial de postulaciones.
+- Notificaciones.
+- Reportes de ofertas.
+
+### Empresa
+
+- Registro y aprobacion de cuenta.
+- Publicacion de ofertas laborales.
+- Edicion y cierre de ofertas.
+- Gestion de candidatos.
+- Busqueda de perfiles profesionales.
+- Consulta autorizada de curriculum.
+- Notificaciones.
+
+### Administrador
+
+- Panel de estadisticas.
+- Aprobacion de graduados y empresas.
+- Revision de ofertas laborales.
+- Historial de aprobaciones.
+- Gestion de reportes.
+- Carga masiva de graduados mediante Excel.
+- Gestion de administradores secundarios.
+- Notificaciones.
+
+## 9. Base de datos
+
+PostgreSQL 18 con Entity Framework Core.
+
+Incluye:
+
+- Tablas relacionales.
+- Llaves primarias y foraneas.
+- Restricciones de integridad.
+- Indices.
+- Migraciones.
+- Vistas.
+- Funciones.
+- Procedimientos almacenados.
+- Triggers.
+- Transacciones.
+
+Los scripts SQL complementarios se encuentran
+en database/sql.
+
+Los scripts de pruebas masivas deben ejecutarse
+solamente en una base de datos de pruebas.
+
+## 10. Compilar Angular
+
+Desde frontend:
+
+    npm run build
+
+La carpeta dist contiene los archivos compilados.
+
+La compilacion no sustituye la configuracion
+de un servidor de produccion.
+
+## 11. Detener el proyecto
+
+Detener Angular con Ctrl+C.
+
+Desde infra:
+
+    docker compose -p infra stop
+
+Los volumenes de Docker conservan los datos.
+
+No ejecutar docker compose down -v si se desea
+conservar la informacion almacenada.
+
+## 12. Limitaciones de la entrega
+
+- La configuracion corresponde a un entorno local.
+- Mailpit simula el envio de correo electronico.
+- La demostracion local utiliza HTTP.
+- Se recomienda utilizar datos ficticios.
+- El acceso desde celular depende de la red.
+- Quedan pendientes pruebas formales de rendimiento,
+  disponibilidad y seguridad para produccion.
+- Un despliegue publico requiere HTTPS, correo real
+  y una configuracion segura de infraestructura.
+
+Los datos locales de PostgreSQL no se incluyen
+en GitHub. Una instalacion nueva comienza con
+su propia base de datos.
+
+## Institucion
+
+Universidad de El Salvador.
+Facultad Multidisciplinaria Oriental.
+Ingenieria de Sistemas Informaticos.
+
+Proyecto academico de Base de Datos II.
