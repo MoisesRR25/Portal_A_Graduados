@@ -237,6 +237,7 @@ namespace PortalGraduados.Api.Controllers
                 consulta = consulta.Where(p =>
                     p.Oferta.Empresa.IdUsuario ==
                         idUsuario.Value &&
+                    p.Estado != "Retirada" &&
                     p.Graduado.Consentimiento &&
                     p.Graduado.Verificado &&
                     p.Graduado.Usuario.EstadoCuenta);

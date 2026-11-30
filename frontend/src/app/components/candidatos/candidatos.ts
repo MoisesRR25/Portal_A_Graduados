@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -28,13 +29,6 @@ export interface CandidatoVista extends Postulacion {
   contactoDetalle?: ContactoPostulante;
 }
 
-interface NotificacionCandidatura {
-  id: number;
-  idPostulacion: number;
-  mensaje: string;
-  fecha: string;
-  leida: boolean;
-}
 
 @Component({
   selector: 'app-candidatos',
@@ -55,6 +49,7 @@ export class Candidatos implements OnInit {
 
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   cargando = true;
@@ -101,8 +96,6 @@ export class Candidatos implements OnInit {
 
   ofertasEmpresa: Oferta[] = [];
   candidatos: CandidatoVista[] = [];
-  notificaciones: NotificacionCandidatura[] = [];
-  idsNotificacionesLeidas = new Set<number>();
 
   private readonly coloresAvatar: Array<'pink' | 'blue' | 'purple' | 'green'> = [
     'pink',
@@ -112,6 +105,7 @@ export class Candidatos implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idEmpresa) {
       this.router.navigate(['/login']);
@@ -201,16 +195,7 @@ export class Candidatos implements OnInit {
           this.mapearCandidato(post, mapaOfertas, idx)
         );
 
-        this.notificaciones = this.candidatos
-          .filter(c => c.estado === 'Pendiente')
-          .slice(0, 8)
-          .map(c => ({
-            id: c.idPostulacion,
-            idPostulacion: c.idPostulacion,
-            mensaje: `${c.nombreVisible} se postuló a «${c.tituloOferta}».`,
-            fecha: this.formatearFecha(c.fechaPostulacion),
-            leida: this.idsNotificacionesLeidas.has(c.idPostulacion)
-          }));
+
 
         this.cargando = false;
         this.cdr.markForCheck();
@@ -335,9 +320,6 @@ export class Candidatos implements OnInit {
     });
   }
 
-  get totalNotificacionesPendientes(): number {
-    return this.notificaciones.filter(n => !n.leida).length;
-  }
 
   get totalPendientes(): number {
     return this.resumenPostulaciones.pendientes;
@@ -402,6 +384,12 @@ export class Candidatos implements OnInit {
   }
 
   abrirContacto(candidato: CandidatoVista): void {
+    if (candidato.estado === 'Retirada') return;
+
+    candidato = {
+      ...candidato,
+      contactoDetalle: undefined
+    };
     this.candidatoSeleccionado = candidato;
     this.tipoDetalle = 'contacto';
     this.mensajeEstado = '';
@@ -488,6 +476,7 @@ export class Candidatos implements OnInit {
   }
 
   descargarCV(candidato: CandidatoVista): void {
+    if (candidato.estado === 'Retirada') return;
     if (this.descargandoCv) return;
     this.descargandoCv = true;
     this.mensajeEstado = '';
@@ -543,29 +532,14 @@ export class Candidatos implements OnInit {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
-  }
-
-  abrirNotificacion(notificacion: NotificacionCandidatura): void {
-    notificacion.leida = true;
-    this.idsNotificacionesLeidas.add(notificacion.idPostulacion);
-
-    const candidato = this.candidatos.find(
-      c => c.idPostulacion === notificacion.idPostulacion
-    );
-    if (candidato) {
-      this.abrirPerfil(candidato);
-    }
-  }
-
-  marcarTodasComoLeidas(): void {
-    for (const n of this.notificaciones) {
-      this.idsNotificacionesLeidas.add(n.idPostulacion);
-    }
-    this.notificaciones = this.notificaciones.map(n => ({ ...n, leida: true }));
   }
 
   abrirSeguridad(): void {

@@ -623,6 +623,7 @@ namespace PortalGraduados.Api.Controllers
                 await ObtenerPostulacionesPermitidas()
                     .Where(p =>
                         p.IdPostulacion == id &&
+                        p.Estado != "Retirada" &&
                         p.Graduado.Consentimiento &&
                         p.Graduado.Verificado &&
                         p.Graduado.Usuario.EstadoCuenta)
