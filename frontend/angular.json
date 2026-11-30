@@ -31,7 +31,11 @@
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": []
+              "allowedHosts": [
+                "localhost",
+                "127.0.0.1",
+                "192.168.1.95"
+              ]
             },
             "ssr": {
               "entry": "src/server.ts"
@@ -71,7 +75,16 @@
               "buildTarget": "portal-de-seguimiento-graduados:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "host": "0.0.0.0",
+            "allowedHosts": [
+              "localhost",
+              "127.0.0.1",
+              "192.168.1.95"
+            ]
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"
