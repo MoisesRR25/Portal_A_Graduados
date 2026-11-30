@@ -1,6 +1,8 @@
 import { Habilidad } from './oferta.model';
 
 export interface RegistroGraduadoDto {
+  codigoCorreo: string;
+  declaracionVeracidad: boolean;
   nombres: string;
   apellidos: string;
   correo: string;

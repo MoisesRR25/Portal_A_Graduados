@@ -112,6 +112,13 @@ namespace PortalGraduados.Api.DTOs
         public string Contrasena { get; set; } = string.Empty;
 
         public bool Consentimiento { get; set; }
+
+        [Required]
+        [RegularExpression("^[A-Fa-f0-9]{32}$",
+            ErrorMessage = "Introduce el codigo recibido por correo.")]
+        public string CodigoCorreo { get; set; } = "";
+
+        public bool DeclaracionVeracidad { get; set; }
     }
 
     // Actualizacion: solo datos del perfil (no toca correo, contrasena ni verificacion)

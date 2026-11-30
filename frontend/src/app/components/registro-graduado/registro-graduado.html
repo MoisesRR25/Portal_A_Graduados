@@ -216,7 +216,7 @@
               autocomplete="email"
               [(ngModel)]="correo"
               #correoControl="ngModel"
-              maxlength="254"
+              maxlength="150"
               email
               required
             >
@@ -226,6 +226,47 @@
                 Ingresa un correo electrónico válido.
               </small>
             }
+
+          </div>
+
+          <!-- VERIFICACION DEL CORREO -->
+          <div class="input-group">
+
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="enviandoCodigo || cargando"
+              (click)="solicitarCodigo()"
+            >
+              {{ enviandoCodigo ? 'Enviando...' : 'Enviar código al correo' }}
+            </button>
+
+            @if (mensajeCorreo) {
+              <p role="status">{{ mensajeCorreo }}</p>
+            }
+
+            @if (errorCorreo) {
+              <small class="field-error" role="alert">
+                {{ errorCorreo }}
+              </small>
+            }
+
+            <label for="codigoCorreo">
+              Código de verificación
+            </label>
+
+            <input
+              id="codigoCorreo"
+              name="codigoCorreo"
+              type="text"
+              class="input-control"
+              placeholder="Código recibido por correo"
+              autocomplete="one-time-code"
+              [(ngModel)]="codigoCorreo"
+              minlength="32"
+              maxlength="32"
+              required
+            >
 
           </div>
 
@@ -246,7 +287,7 @@
               [(ngModel)]="contrasena"
               #contrasenaControl="ngModel"
               minlength="8"
-              maxlength="128"
+              maxlength="100"
               required
             >
 
@@ -467,6 +508,22 @@
               Debes aceptar el consentimiento para continuar.
             </small>
           }
+
+          <div class="checkbox-group">
+
+            <input
+              id="declaracionVeracidad"
+              name="declaracionVeracidad"
+              type="checkbox"
+              [(ngModel)]="declaracionVeracidad"
+              required
+            >
+
+            <label for="declaracionVeracidad">
+              Declaro que la información proporcionada es verdadera.
+            </label>
+
+          </div>
 
           <!-- MENSAJE GENERAL DE ERROR -->
           @if (errorGeneral) {

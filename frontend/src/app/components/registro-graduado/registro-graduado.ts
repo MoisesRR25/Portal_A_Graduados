@@ -1,3 +1,5 @@
+import { HttpClient } from '@angular/common/http';
+import { API_URL } from '../../services/api.config';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,6 +13,61 @@ import { GraduadosService } from '../../services/graduados.service';
   styleUrl: './registro-graduado.css'
 })
 export class RegistroGraduado {
+
+  private readonly httpCorreo = inject(HttpClient);
+
+  codigoCorreo = '';
+  correoCodigoEnviado = '';
+  declaracionVeracidad = false;
+
+  enviandoCodigo = false;
+  mensajeCorreo = '';
+  errorCorreo = '';
+
+  solicitarCodigo(): void {
+
+    if (this.enviandoCodigo || this.cargando) return;
+
+    const correo = this.correo.trim().toLowerCase();
+
+    this.errorCorreo = '';
+    this.mensajeCorreo = '';
+
+    if (!correo || correo.length > 150 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+
+      this.errorCorreo = 'Introduce un correo electrónico válido.';
+      return;
+    }
+
+    this.enviandoCodigo = true;
+
+    this.httpCorreo.post<{ mensaje: string }>(
+      `${API_URL}/verificacion-correo/solicitar`,
+      { correo }
+    ).subscribe({
+
+      next: () => {
+        this.enviandoCodigo = false;
+        this.correoCodigoEnviado = correo;
+        this.codigoCorreo = '';
+
+        this.mensajeCorreo =
+          'Revisa tu correo e introduce el código recibido. Vence en 15 minutos.';
+
+        this.cdr.markForCheck();
+      },
+
+      error: e => {
+        this.enviandoCodigo = false;
+
+        this.errorCorreo =
+          e.error?.mensaje || 'No se pudo enviar el código.';
+
+        this.cdr.markForCheck();
+      }
+    });
+  }
   private graduadosService = inject(GraduadosService);
   private cdr = inject(ChangeDetectorRef);
 
@@ -81,7 +138,23 @@ export class RegistroGraduado {
       return;
     }
 
+    if (this.correoCodigoEnviado !== correoLimpio ||
+        !/^[A-Fa-f0-9]{32}$/.test(this.codigoCorreo.trim())) {
+
+      this.errorGeneral =
+        'Solicita e introduce el código de verificación del correo.';
+
+      return;
+    }
+
+    if (!this.consentimiento || !this.declaracionVeracidad) {
+      this.errorGeneral = 'Debes aceptar ambas declaraciones.';
+      return;
+    }
+
     const payload: RegistroGraduadoDto = {
+      codigoCorreo: this.codigoCorreo.trim().toUpperCase(),
+      declaracionVeracidad: this.declaracionVeracidad,
       nombres: nombresLimpios,
       apellidos: apellidosLimpios,
       correo: correoLimpio,
@@ -103,6 +176,8 @@ export class RegistroGraduado {
         this.cargando = false;
         this.graduadoRegistrado = graduado;
         this.registroCompletado = true;
+        this.contrasena = '';
+        this.codigoCorreo = '';
         this.cdr.markForCheck();
       },
       error: (e) => {

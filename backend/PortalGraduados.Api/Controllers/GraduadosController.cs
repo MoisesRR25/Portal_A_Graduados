@@ -335,12 +335,12 @@ namespace PortalGraduados.Api.Controllers
         public async Task<ActionResult<GraduadoDto>> Registrar(
             [FromBody] GraduadoRegistroDto dto)
         {
-            if (!dto.Consentimiento)
+            if (!dto.Consentimiento || !dto.DeclaracionVeracidad)
             {
                 return BadRequest(new
                 {
                     mensaje =
-                        "Debe aceptar el consentimiento para registrar el perfil."
+                        "Debe aceptar el consentimiento y la declaracion de veracidad."
                 });
             }
 
@@ -373,6 +373,29 @@ namespace PortalGraduados.Api.Controllers
 
             try
             {
+                var hash =
+                    VerificacionCorreoDb.Hash(dto.CodigoCorreo);
+
+                var consumidas =
+                    await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE public.verificacion_correo_registro
+                        SET codigo_hash = NULL,
+                            consumido_en = CURRENT_TIMESTAMP,
+                            veracidad_aceptada = true
+                        WHERE correo = {correo}
+                          AND codigo_hash = {hash}
+                          AND consumido_en IS NULL
+                          AND vence_en > CURRENT_TIMESTAMP
+                        """);
+
+                if (consumidas != 1)
+                {
+                    return BadRequest(new
+                    {
+                        mensaje = "Codigo de correo invalido, vencido o utilizado."
+                    });
+                }
+
                 var usuario = new Usuario
                 {
                     IdRol = rol.IdRol,
@@ -405,6 +428,13 @@ namespace PortalGraduados.Api.Controllers
                 _context.Graduados.Add(graduado);
 
                 await _context.SaveChangesAsync();
+
+                await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE public.verificacion_correo_registro
+                    SET id_graduado = {graduado.IdGraduado}
+                    WHERE correo = {correo}
+                      AND consumido_en IS NOT NULL
+                    """);
 
                 await transaccion.CommitAsync();
 
