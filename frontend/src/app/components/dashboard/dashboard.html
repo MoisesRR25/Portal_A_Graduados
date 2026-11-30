@@ -150,87 +150,137 @@
           <button
             type="button"
             class="notification-icon"
-            (click)="alternarNotificaciones()"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
             [attr.aria-expanded]="notificacionesAbiertas"
-            [attr.aria-label]="
-              totalNoLeidas > 0
-                ? 'Notificaciones (' + totalNoLeidas + ' sin leer)'
-                : 'Notificaciones'
-            "
-            aria-controls="panel-notificaciones"
+            (click)="alternarNotificaciones()"
           >
-            🔔{{ totalNoLeidas > 0 ? ' ' + totalNoLeidas : '' }}
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
           </button>
 
-          <!-- PANEL DE NOTIFICACIONES -->
           @if (notificacionesAbiertas) {
 
             <div
-              id="panel-notificaciones"
               class="notifications-panel"
               role="region"
-              aria-label="Panel de notificaciones"
+              aria-label="Notificaciones"
             >
 
               <div class="notifications-header">
 
-                <h3>
-                  Notificaciones{{ totalNoLeidas > 0 ? ' (' + totalNoLeidas + ')' : '' }}
-                </h3>
-
-                @if (totalNoLeidas > 0) {
-                  <button
-                    type="button"
-                    class="view-all-link"
-                    (click)="marcarTodasLeidas()"
-                  >
-                    Marcar todas leídas
-                  </button>
-                }
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
 
                 <button
                   type="button"
                   class="notifications-close"
-                  (click)="cerrarNotificaciones()"
                   aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
                 >
                   ✕
                 </button>
 
               </div>
 
-              @if (notificaciones.length === 0) {
-                <div class="notifications-empty">
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
 
-                  <span class="notifications-empty-icon">
-                    🔔
-                  </span>
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
 
-                  <strong>
-                    Sin notificaciones recientes
-                  </strong>
+              @if (bandeja.cargando()) {
 
-                  <p>
-                    Aquí aparecerán los avisos de nuevas
-                    ofertas y actualizaciones de tus
-                    postulaciones.
-                  </p>
+                <p>Cargando notificaciones...</p>
 
-                </div>
               } @else {
-                @for (noti of notificaciones; track noti.idNotificacion) {
-                  <div
-                    class="security-option"
-                    (click)="seleccionarNotificacion(noti)"
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
                   >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
                     <div>
-                      <h3>
-                        {{ noti.leida ? '' : '● ' }}{{ noti.titulo }}
-                      </h3>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
                       <p>{{ noti.mensaje }}</p>
-                      <small>{{ formatearFecha(noti.fechaCreacion) }}</small>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
                     </div>
+
                   </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
                 }
               }
 

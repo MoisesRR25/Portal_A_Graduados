@@ -151,120 +151,138 @@
           <button
             type="button"
             class="notification-icon"
-            (click)="alternarNotificaciones()"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
             [attr.aria-expanded]="notificacionesAbiertas"
-            [attr.aria-label]="'Notificaciones (' + totalNoLeidas + ' sin leer)'"
-            aria-controls="panel-notificaciones-empresa"
+            (click)="alternarNotificaciones()"
           >
-            🔔{{ totalNoLeidas > 0 ? ' ' + totalNoLeidas : '' }}
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
           </button>
 
           @if (notificacionesAbiertas) {
 
             <div
-              id="panel-notificaciones-empresa"
               class="notifications-panel"
               role="region"
-              aria-label="Notificaciones de empresa"
+              aria-label="Notificaciones"
             >
 
               <div class="notifications-header">
-                <h3>
-                  Notificaciones ({{ totalNoLeidas }})
-                </h3>
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
 
                 <button
                   type="button"
                   class="notifications-close"
-                  (click)="cerrarNotificaciones()"
                   aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
                 >
                   ✕
                 </button>
+
               </div>
 
-              @if (errorNotificaciones) {
-                <p role="alert">
-                  {{ errorNotificaciones }}
-                </p>
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
               }
 
-              @if (cargandoNotificaciones) {
+              @if (bandeja.cargando()) {
 
-                <div class="notifications-empty">
-                  <p>Cargando notificaciones...</p>
-                </div>
+                <p>Cargando notificaciones...</p>
 
               } @else {
 
-                @if (totalNoLeidas > 0) {
+                @if (bandeja.noLeidas() > 0) {
+
                   <button
                     type="button"
                     class="view-all-link"
-                    (click)="marcarTodasLeidas()"
-                    [disabled]="procesandoNotificacion"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
                   >
-                    Marcar todas como leidas
+                    Marcar todas como leídas
                   </button>
+
                 }
 
-                @if (notificaciones.length === 0) {
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
 
-                  <div class="notifications-empty">
+                  <div class="security-option">
 
-                    <span class="notifications-empty-icon">
-                      🔔
-                    </span>
+                    <div>
 
-                    <strong>Sin notificaciones recientes</strong>
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
 
-                    <p>
-                      Aqui apareceran las nuevas postulaciones
-                      y los avisos de tus ofertas.
-                    </p>
+                      <p>{{ noti.mensaje }}</p>
 
-                  </div>
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
 
-                } @else {
+                      @if (!noti.leida) {
 
-                  @for (noti of notificaciones;
-                        track noti.idNotificacion) {
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
 
-                    <div class="security-option">
-
-                      <div>
-                        <h3>
-                          {{ noti.leida ? '' : '● ' }}
-                          {{ noti.tipo || 'Notificacion' }}
-                        </h3>
-
-                        <p>{{ noti.mensaje }}</p>
-
-                        @if (!noti.leida) {
-
-                          <button
-                            type="button"
-                            class="view-all-link"
-                            (click)="seleccionarNotificacion(noti)"
-                            [disabled]="procesandoNotificacion"
-                          >
-                            Marcar como leida
-                          </button>
-
-                        } @else {
-
-                          <small>Leida</small>
-
-                        }
-
-                      </div>
+                      }
 
                     </div>
 
-                  }
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
 
                 }
 
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
               }
 
             </div>

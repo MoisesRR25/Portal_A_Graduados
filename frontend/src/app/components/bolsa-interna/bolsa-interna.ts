@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { ChangeDetectorRef, Component, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -44,6 +45,7 @@ export class BolsaInterna implements OnInit, OnDestroy {
   // Estado de la interfaz
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   cargando = true;
@@ -128,6 +130,7 @@ export class BolsaInterna implements OnInit, OnDestroy {
   private readonly coloresAvatar = ['as', 'ba', 'el', 'tt', 'ha', 'se'];
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idGraduado) {
       this.router.navigate(['/login']);
@@ -681,6 +684,10 @@ export class BolsaInterna implements OnInit, OnDestroy {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {

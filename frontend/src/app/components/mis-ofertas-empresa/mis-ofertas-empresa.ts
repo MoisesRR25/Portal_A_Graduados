@@ -1,7 +1,6 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Notificacion, resolverCantidadNoLeidas } from '../../models/notificacion.model';
-import { NotificacionesService } from '../../services/notificaciones.service';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { EstadoOferta, ModalidadApi, Oferta, OfertaEdicion } from '../../models/oferta.model';
@@ -35,13 +34,7 @@ export class MisOfertasEmpresa implements OnInit {
   private readonly postulacionesService = inject(PostulacionesService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly notificacionesService = inject(NotificacionesService);
 
-  notificaciones: Notificacion[] = [];
-  totalNoLeidas = 0;
-  cargandoNotificaciones = false;
-  procesandoNotificacion = false;
-  errorNotificaciones = '';
 
   idEmpresa = 0;
   correoEmpresa = '';
@@ -49,6 +42,7 @@ export class MisOfertasEmpresa implements OnInit {
   menuAbierto = false;
   vistaSeguridad = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   estadoVerificacionAbierto = false;
 
   cargando = true;
@@ -87,6 +81,7 @@ export class MisOfertasEmpresa implements OnInit {
   totalPostulaciones = 0;
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idEmpresa) {
       this.router.navigate(['/login']);
@@ -96,7 +91,6 @@ export class MisOfertasEmpresa implements OnInit {
     this.idEmpresa = sesion.usuario.idEmpresa;
     this.correoEmpresa = sesion.usuario.correo;
     this.cargarOfertas(this.pagina, this.tamano);
-    this.cargarNotificaciones();
   }
 
   get totalPaginas(): number {
@@ -580,88 +574,8 @@ export class MisOfertasEmpresa implements OnInit {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
 
     if (this.notificacionesAbiertas) {
-      this.cargarNotificaciones();
+      this.bandeja.cargar();
     }
-  }
-
-  cargarNotificaciones(): void {
-    if (this.cargandoNotificaciones) return;
-
-    this.cargandoNotificaciones = true;
-    this.errorNotificaciones = '';
-
-    forkJoin({
-      lista: this.notificacionesService.listar({
-        pagina: 1,
-        tamano: 20
-      }),
-      pendientes: this.notificacionesService.noLeidas()
-    }).subscribe({
-      next: ({ lista, pendientes }) => {
-        this.notificaciones = lista.body ?? [];
-        this.totalNoLeidas =
-          resolverCantidadNoLeidas(pendientes);
-
-        this.cargandoNotificaciones = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.cargandoNotificaciones = false;
-        this.errorNotificaciones =
-          'No se pudieron cargar las notificaciones.';
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
-  seleccionarNotificacion(noti: Notificacion): void {
-    if (noti.leida ||
-        this.procesandoNotificacion ||
-        this.cargandoNotificaciones) return;
-
-    this.procesandoNotificacion = true;
-    this.errorNotificaciones = '';
-
-    this.notificacionesService
-      .marcarLeida(noti.idNotificacion)
-      .subscribe({
-        next: () => {
-          this.procesandoNotificacion = false;
-          this.cargarNotificaciones();
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.procesandoNotificacion = false;
-          this.errorNotificaciones =
-            'No se pudo marcar la notificacion.';
-          this.cdr.markForCheck();
-        }
-      });
-  }
-
-  marcarTodasLeidas(): void {
-    if (this.totalNoLeidas === 0 ||
-        this.procesandoNotificacion ||
-        this.cargandoNotificaciones) return;
-
-    this.procesandoNotificacion = true;
-    this.errorNotificaciones = '';
-
-    this.notificacionesService
-      .marcarTodasLeidas()
-      .subscribe({
-        next: () => {
-          this.procesandoNotificacion = false;
-          this.cargarNotificaciones();
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.procesandoNotificacion = false;
-          this.errorNotificaciones =
-            'No se pudieron marcar las notificaciones.';
-          this.cdr.markForCheck();
-        }
-      });
   }
 
   cerrarNotificaciones(): void {

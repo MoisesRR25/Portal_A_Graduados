@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -24,6 +25,7 @@ export class PublicarOferta implements OnInit {
   // Menú lateral y paneles
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   // Vista previa y estados de envío
@@ -67,6 +69,7 @@ export class PublicarOferta implements OnInit {
   readonly fechaMinima = this.obtenerFechaLocal();
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idEmpresa) {
       this.router.navigate(['/login']);
@@ -143,6 +146,10 @@ export class PublicarOferta implements OnInit {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {

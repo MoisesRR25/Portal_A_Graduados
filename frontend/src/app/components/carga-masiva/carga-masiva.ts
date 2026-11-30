@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   ChangeDetectorRef,
@@ -62,6 +63,7 @@ export class CargaMasiva implements OnInit {
 
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   readonly tamanoMaximo = 10 * 1024 * 1024;
@@ -93,6 +95,7 @@ export class CargaMasiva implements OnInit {
   confirmacionAbierta = false;
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
     const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
     const rol = typeof usuarioRaw?.['rol'] === 'string'
@@ -335,6 +338,10 @@ export class CargaMasiva implements OnInit {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {

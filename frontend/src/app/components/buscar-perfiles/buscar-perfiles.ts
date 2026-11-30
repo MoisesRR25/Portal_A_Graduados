@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -34,6 +35,7 @@ export class BuscarPerfiles implements OnInit {
 
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   cargando = true;
@@ -79,6 +81,7 @@ export class BuscarPerfiles implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idEmpresa) {
       this.router.navigate(['/login']);
@@ -259,6 +262,10 @@ export class BuscarPerfiles implements OnInit {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {

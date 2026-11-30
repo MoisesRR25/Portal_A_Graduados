@@ -1,13 +1,12 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { Experiencia, Graduado, Proyecto } from '../../models/graduado.model';
-import { Notificacion } from '../../models/notificacion.model';
 import { Habilidad, Oferta } from '../../models/oferta.model';
 import { Postulacion } from '../../models/postulacion.model';
 import { AuthService } from '../../services/auth.service';
 import { GraduadosService } from '../../services/graduados.service';
-import { NotificacionesService } from '../../services/notificaciones.service';
 import { OfertasService } from '../../services/ofertas.service';
 import { PostulacionesService } from '../../services/postulaciones.service';
 
@@ -29,7 +28,6 @@ export class Dashboard implements OnInit {
   private readonly graduadosService = inject(GraduadosService);
   private readonly postulacionesService = inject(PostulacionesService);
   private readonly ofertasService = inject(OfertasService);
-  private readonly notificacionesService = inject(NotificacionesService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -55,8 +53,6 @@ export class Dashboard implements OnInit {
   ofertasRecomendadas: OfertaRecomendada[] = [];
   totalOfertasServidor = 0;
 
-  notificaciones: Notificacion[] = [];
-  totalNoLeidas = 0;
 
   cargando = true;
   errorGeneral = '';
@@ -66,6 +62,7 @@ export class Dashboard implements OnInit {
 
   // Panel de notificaciones
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
 
   // Vista local de acceso y seguridad
   vistaSeguridad = false;
@@ -73,6 +70,7 @@ export class Dashboard implements OnInit {
   private readonly coloresAvatar = ['as', 'ba', 'el', 'tt', 'ha', 'se'];
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesion = this.authService.sesion();
     if (!sesion || !sesion.usuario.idGraduado) {
       this.router.navigate(['/login']);
@@ -109,12 +107,6 @@ export class Dashboard implements OnInit {
           tamano: 100,
           afines: true
         }),
-      notificacionesResp: this.notificacionesService
-        .listar()
-        .pipe(catchError(() => of(null))),
-      noLeidasResp: this.notificacionesService
-        .noLeidas()
-        .pipe(catchError(() => of(null)))
     })
       .pipe(
         switchMap(
@@ -126,8 +118,6 @@ export class Dashboard implements OnInit {
             resumenPostulaciones,
             ofertasResp,
             ofertasAfinesResp,
-            notificacionesResp,
-            noLeidasResp
           }) => {
             this.graduado = perfil.graduado;
             this.habilidades = perfil.habilidades ?? [];
@@ -144,16 +134,6 @@ export class Dashboard implements OnInit {
               Number.isFinite(headerTotal) && headerTotal >= 0
                 ? headerTotal
                 : listaOfertas.length;
-
-            this.notificaciones = notificacionesResp?.body ?? [];
-            const noLeidasApi =
-              noLeidasResp?.noLeidas ??
-              noLeidasResp?.cantidad ??
-              noLeidasResp?.total;
-            this.totalNoLeidas =
-              typeof noLeidasApi === 'number'
-                ? noLeidasApi
-                : this.notificaciones.filter(n => !n.leida).length;
 
             const activas: Oferta[] =
               ofertasAfinesResp.body ?? [];
@@ -344,50 +324,14 @@ export class Dashboard implements OnInit {
   // Notificaciones
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {
     this.notificacionesAbiertas = false;
-  }
-
-  seleccionarNotificacion(notificacion: Notificacion): void {
-    if (!notificacion.leida) {
-      this.notificacionesService
-        .marcarLeida(notificacion.idNotificacion)
-        .subscribe({
-          next: () => {
-            this.notificaciones = this.notificaciones.map(n =>
-              n.idNotificacion === notificacion.idNotificacion
-                ? { ...n, leida: true }
-                : n
-            );
-            this.totalNoLeidas = Math.max(0, this.totalNoLeidas - 1);
-            this.cdr.markForCheck();
-          },
-          error: () => {}
-        });
-    }
-
-    if (notificacion.enlace && notificacion.enlace.startsWith('/')) {
-      this.cerrarNotificaciones();
-      this.router.navigateByUrl(notificacion.enlace);
-    }
-  }
-
-  marcarTodasLeidas(): void {
-    if (this.totalNoLeidas === 0) return;
-
-    this.notificacionesService.marcarTodasLeidas().subscribe({
-      next: () => {
-        this.notificaciones = this.notificaciones.map(n => ({
-          ...n,
-          leida: true
-        }));
-        this.totalNoLeidas = 0;
-        this.cdr.markForCheck();
-      },
-      error: () => {}
-    });
   }
 
   // Navegación interna y sesión

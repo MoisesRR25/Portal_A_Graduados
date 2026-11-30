@@ -1,3 +1,4 @@
+import { crearBandejaNotificaciones } from '../../services/bandeja-notificaciones';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -43,6 +44,7 @@ export class Aprobaciones implements OnInit {
 
   menuAbierto = false;
   notificacionesAbiertas = false;
+  readonly bandeja = crearBandejaNotificaciones();
   seguridadAbierta = false;
 
   cargando = true;
@@ -152,6 +154,7 @@ export class Aprobaciones implements OnInit {
   }
 
   ngOnInit(): void {
+    this.bandeja.cargar();
     const sesionRaw = this.authService.sesion() as unknown as Record<string, unknown> | null;
     const usuarioRaw = (sesionRaw?.['usuario'] ?? sesionRaw) as Record<string, unknown> | null;
     const rol = typeof usuarioRaw?.['rol'] === 'string' ? usuarioRaw['rol'] : '';
@@ -435,6 +438,10 @@ export class Aprobaciones implements OnInit {
 
   alternarNotificaciones(): void {
     this.notificacionesAbiertas = !this.notificacionesAbiertas;
+
+    if (this.notificacionesAbiertas) {
+      this.bandeja.cargar();
+    }
   }
 
   cerrarNotificaciones(): void {
