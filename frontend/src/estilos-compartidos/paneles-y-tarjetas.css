@@ -13,7 +13,7 @@
   }
 
 }
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta) .portal-shell {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta, app-administradores) .portal-shell {
   display: flex;
   min-height: 100vh;
   background-color: #f8f9fb;
@@ -22,7 +22,7 @@
 }
 
 @media (max-width: 960px) {
-  :where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta) .portal-shell {
+  :where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta, app-administradores) .portal-shell {
     display: block;
   }
 
@@ -53,7 +53,7 @@
   color: #b91c1c;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta) .main-area {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta, app-administradores) .main-area {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -61,7 +61,7 @@
 }
 
 @media (max-width: 960px) {
-  :where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta) .main-area {
+  :where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-publicar-oferta, app-administradores) .main-area {
     width: 100%;
     min-width: 0;
   }
@@ -79,7 +79,7 @@
   }
 
 }
-:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general) .icon-btn:hover {
+:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general, app-administradores) .icon-btn:hover {
   background-color: #f3f4f6;
 }
 
@@ -93,7 +93,7 @@
   border-radius: 8px;
 }
 
-:where(app-aprobaciones, app-carga-masiva, app-panel-general) .admin-meta {
+:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-administradores) .admin-meta {
   display: flex;
   flex-direction: column;
   line-height: 1.2;
@@ -171,7 +171,7 @@
   margin-bottom: 1.5rem;
 }
 
-:where(app-carga-masiva, app-panel-general) .page-header-row {
+:where(app-carga-masiva, app-panel-general, app-administradores) .page-header-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -186,7 +186,7 @@
   letter-spacing: 0.5px;
 }
 
-:where(app-carga-masiva, app-panel-general) .page-header-row h1 {
+:where(app-carga-masiva, app-panel-general, app-administradores) .page-header-row h1 {
   margin: 0 0 4px;
   font-size: 24px;
   font-weight: 700;
@@ -205,7 +205,7 @@
   }
 
 }
-:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-publicar-oferta) .content-container {
+:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .content-container {
   padding: 24px 28px 40px;
   max-width: 1180px;
   width: 100%;
@@ -223,13 +223,13 @@
   }
 
 }
-:where(app-aprobaciones, app-carga-masiva) .page-subtitle {
+:where(app-aprobaciones, app-carga-masiva, app-administradores) .page-subtitle {
   margin: 0;
   font-size: 13px;
   color: #6b7280;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .eyebrow {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .eyebrow {
   display: block;
   font-size: 10.5px;
   font-weight: 700;

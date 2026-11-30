@@ -1,4 +1,4 @@
-:where(app-aprobaciones, app-carga-masiva, app-panel-general) .admin-avatar {
+:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-administradores) .admin-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -52,32 +52,32 @@
   }
 
 }
-:where(app-carga-masiva, app-panel-general) .btn-outline-sm {
+:where(app-carga-masiva, app-panel-general, app-administradores) .btn-outline-sm {
   background-color: #ffffff;
   border: 1px solid #d1d5db;
   color: #374151;
 }
 
-:where(app-carga-masiva, app-panel-general) .btn-outline-sm:hover {
+:where(app-carga-masiva, app-panel-general, app-administradores) .btn-outline-sm:hover {
   background-color: #f9fafb;
 }
 
-:where(app-carga-masiva, app-panel-general) .btn-primary-sm {
+:where(app-carga-masiva, app-panel-general, app-administradores) .btn-primary-sm {
   background-color: #b91c1c;
   border: 1px solid #b91c1c;
   color: #ffffff;
 }
 
-:where(app-carga-masiva, app-panel-general) .btn-primary-sm:hover {
+:where(app-carga-masiva, app-panel-general, app-administradores) .btn-primary-sm:hover {
   background-color: #991b1b;
 }
 
-:where(app-aprobaciones, app-carga-masiva) .demo-notice {
+:where(app-aprobaciones, app-carga-masiva, app-administradores) .demo-notice {
   background-color: #eff6ff;
   border: 1px solid #bfdbfe;
 }
 
-:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-publicar-oferta) .demo-notice p {
+:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .demo-notice p {
   color: #1e40af;
 }
 
@@ -159,7 +159,7 @@
   margin-top: 4px;
 }
 
-:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general) .modal-overlay {
+:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general, app-administradores) .modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
@@ -204,7 +204,7 @@
   background: rgba(15, 23, 42, 0.55);
 }
 
-:where(app-buscar-perfiles, app-candidatos, app-carga-masiva) .modal-heading {
+:where(app-buscar-perfiles, app-candidatos, app-carga-masiva, app-administradores) .modal-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -217,7 +217,7 @@
   font-weight: 500;
 }
 
-:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general) .modal-close {
+:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general, app-administradores) .modal-close {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
@@ -237,7 +237,7 @@
   margin-bottom: 18px;
 }
 
-:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general) .modal-close:hover {
+:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-panel-general, app-administradores) .modal-close:hover {
   background-color: #e5e7eb;
 }
 
@@ -257,7 +257,7 @@
   cursor: pointer;
 }
 
-:where(app-carga-masiva, app-publicar-oferta) .modal-heading h2 {
+:where(app-carga-masiva, app-publicar-oferta, app-administradores) .modal-heading h2 {
   margin: 0;
   color: #111827;
   font-size: 19px;
@@ -267,7 +267,7 @@
   background: #991b1b;
 }
 
-:where(app-aprobaciones, app-candidatos, app-carga-masiva) .modal-notice {
+:where(app-aprobaciones, app-candidatos, app-carga-masiva, app-administradores) .modal-notice {
   margin-top: 16px;
   padding: 12px;
   border: 1px solid #bfdbfe;
@@ -278,7 +278,7 @@
   line-height: 1.6;
 }
 
-:where(app-aprobaciones, app-carga-masiva, app-panel-general) .security-description {
+:where(app-aprobaciones, app-carga-masiva, app-panel-general, app-administradores) .security-description {
   margin: 0 0 18px;
   color: #6b7280;
   font-size: 12px;
@@ -292,7 +292,7 @@
   margin-top: 18px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-row {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-row {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -307,36 +307,36 @@
   margin-bottom: 18px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-row span {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-row span {
   color: #6b7280;
   font-size: 12px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-row strong {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-row strong {
   color: #111827;
   font-size: 12px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-option {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-option {
   padding: 14px 0;
   border-bottom: 1px solid #e5e7eb;
 }
 
-:where(app-aprobaciones, app-carga-masiva) .security-close-button {
+:where(app-aprobaciones, app-carga-masiva, app-administradores) .security-close-button {
   display: block;
   width: 100%;
   margin-top: 18px;
   min-height: 40px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-option strong {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-option strong {
   display: block;
   color: #111827;
   font-size: 13px;
   margin-bottom: 5px;
 }
 
-:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta) .security-option p {
+:where(app-aprobaciones, app-buscar-perfiles, app-candidatos, app-carga-masiva, app-panel-general, app-publicar-oferta, app-administradores) .security-option p {
   margin: 0;
   color: #6b7280;
   font-size: 12px;
