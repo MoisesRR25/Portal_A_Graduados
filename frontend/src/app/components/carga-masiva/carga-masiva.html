@@ -1,137 +1,1300 @@
 <div class="portal-shell">
-  <aside class="sidebar">
+
+  <!-- MENÚ LATERAL DEL ADMINISTRADOR -->
+  <aside
+    id="menu-lateral-admin"
+    class="sidebar"
+    [class.mobile-open]="menuAbierto"
+  >
+
     <div class="sidebar-brand">
-      <img src="/ues.png" alt="Logo UES" class="brand-logo" />
+
+      <img
+        src="/ues.png"
+        alt="Logo UES"
+        class="brand-logo"
+      />
+
       <div class="brand-text">
-        <span class="brand-title">Portal de Graduados</span>
-        <span class="brand-sub">Ingeniería de Sistemas Informáticos</span>
+
+        <span class="brand-title">
+          Portal de Graduados
+        </span>
+
+        <span class="brand-sub">
+          Ingeniería de Sistemas Informáticos
+        </span>
+
       </div>
+
     </div>
 
+    <!-- BOTÓN CERRAR MENÚ MÓVIL -->
+    <button
+      type="button"
+      class="sidebar-close-button"
+      aria-label="Cerrar menú"
+      (click)="cerrarMenu()"
+    >
+      ✕
+    </button>
+
+    <!-- NAVEGACIÓN PRINCIPAL -->
     <div class="sidebar-section">
-      <p class="sidebar-label">MENÚ PRINCIPAL</p>
+
+      <p class="sidebar-label">
+        MENÚ PRINCIPAL
+      </p>
+
       <nav class="sidebar-nav">
-        <a routerLink="/panel-general" class="nav-item">
+
+        <a
+          routerLink="/panel-general"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">📊</span>
           <span>Panel general</span>
         </a>
-        <a routerLink="/aprobaciones" class="nav-item">
+
+        <a
+          routerLink="/aprobaciones"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">✓</span>
           <span>Aprobaciones</span>
-          <span class="nav-badge">5</span>
         </a>
-        <a routerLink="/carga-masiva" class="nav-item is-active">
+
+        <a
+          routerLink="/carga-masiva"
+          class="nav-item is-active"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">⬆</span>
           <span>Carga masiva</span>
         </a>
+
       </nav>
+
     </div>
 
+    <!-- PARTE INFERIOR DEL MENÚ -->
     <div class="sidebar-footer">
-      <a href="javascript:void(0)" class="footer-link">
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="abrirSeguridad()"
+      >
         <span>🔒</span>
         <span>Acceso y seguridad</span>
-      </a>
-      <a routerLink="/login" class="footer-link">
+      </button>
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
+      >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
-        <img src="/ues.png" alt="UES" class="institution-logo" />
+
+        <img
+          src="/ues.png"
+          alt="UES"
+          class="institution-logo"
+        />
+
         <div class="institution-info">
+
           <strong>UES</strong>
+
           <span>Universidad de El Salvador</span>
+
           <span>Facultad de Ingeniería</span>
+
         </div>
+
       </div>
+
     </div>
+
   </aside>
 
+  <!-- FONDO OSCURO DEL MENÚ MÓVIL -->
+  <button
+    type="button"
+    class="mobile-backdrop"
+    [class.visible]="menuAbierto"
+    (click)="cerrarMenu()"
+    tabindex="-1"
+    aria-label="Cerrar menú de navegación"
+  ></button>
+
+  <!-- ÁREA PRINCIPAL -->
   <div class="main-area">
+
+    <!-- BARRA SUPERIOR -->
     <header class="topbar">
+
+      <button
+        type="button"
+        class="mobile-menu-button"
+        (click)="alternarMenu()"
+        [attr.aria-expanded]="menuAbierto"
+        [attr.aria-label]="
+          menuAbierto ? 'Cerrar menú' : 'Abrir menú'
+        "
+        aria-controls="menu-lateral-admin"
+      >
+        ☰
+      </button>
+
       <div class="topbar-actions">
-        <button type="button" class="icon-btn" aria-label="Notificaciones">
-          <span>🔔</span>
-          <span class="notif-dot"></span>
-        </button>
-        <div class="admin-chip">
-          <span class="admin-avatar">AR</span>
-          <div class="admin-meta">
-            <span class="admin-name">Ana Rodríguez</span>
-            <span class="admin-role">Administradora</span>
-          </div>
+
+        <!-- NOTIFICACIONES -->
+        <div class="notification-wrapper">
+
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
+            [attr.aria-expanded]="notificacionesAbiertas"
+            (click)="alternarNotificaciones()"
+          >
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
+          </button>
+
+          @if (notificacionesAbiertas) {
+
+            <div
+              class="notifications-panel"
+              role="region"
+              aria-label="Notificaciones"
+            >
+
+              <div class="notifications-header">
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
+
+                <button
+                  type="button"
+                  class="notifications-close"
+                  aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
+                >
+                  ✕
+                </button>
+
+              </div>
+
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
+
+              @if (bandeja.cargando()) {
+
+                <p>Cargando notificaciones...</p>
+
+              } @else {
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
+                  >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
+                    <div>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
+                      <p>{{ noti.mensaje }}</p>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
+                    </div>
+
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
+              }
+
+            </div>
+
+          }
+
         </div>
+
+        <!-- ADMINISTRADORA -->
+        <div class="admin-chip">
+
+          <span class="admin-avatar">
+            {{ inicialesAdmin }}
+          </span>
+
+          <div class="admin-meta">
+
+            <span class="admin-name">
+              {{ nombreAdminVisible }}
+            </span>
+
+            <span class="admin-role">
+              Administradora
+            </span>
+
+          </div>
+
+        </div>
+
       </div>
+
     </header>
 
+    <!-- CONTENIDO PRINCIPAL -->
     <main class="content-container">
+
+      <!-- ENCABEZADO -->
       <div class="page-header-row">
+
         <div>
-          <span class="eyebrow">GESTIÓN DE DATOS</span>
-          <h1>Carga masiva de graduados</h1>
-          <p class="page-subtitle">Importa registros de graduados mediante archivos Excel (.xlsx).</p>
+
+          <span class="eyebrow">
+            GESTIÓN DE DATOS
+          </span>
+
+          <h1>
+            Carga masiva de graduados
+          </h1>
+
+          <p class="page-subtitle">
+            Importa registros de graduados
+            mediante archivos Excel (.xlsx).
+          </p>
+
         </div>
 
-        <button type="button" class="btn-outline-sm">⬇ Descargar plantilla</button>
+        <!-- DESCARGAR PLANTILLA -->
+        <button
+          type="button"
+          class="btn-outline-sm"
+          [disabled]="procesandoArchivo || enviandoCarga"
+          (click)="descargarPlantilla()"
+        >
+          ⬇ Descargar plantilla
+        </button>
+
       </div>
 
+      <!-- MENSAJE DE ERROR -->
+      @if (errorArchivo) {
+
+        <div
+          class="file-error-notice"
+          role="alert"
+        >
+
+          <span aria-hidden="true">
+            ⚠
+          </span>
+
+          <p>
+            {{ errorArchivo }}
+          </p>
+
+          <button
+            type="button"
+            aria-label="Cerrar error"
+            (click)="cerrarMensajes()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+      }
+
+      <!-- MENSAJE INFORMATIVO -->
+      @if (mensajeInformativo) {
+
+        <div
+          class="file-info-notice"
+          role="status"
+        >
+
+          <span aria-hidden="true">
+            ✓
+          </span>
+
+          <p>
+            {{ mensajeInformativo }}
+          </p>
+
+          <button
+            type="button"
+            aria-label="Cerrar mensaje"
+            (click)="cerrarMensajes()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+      }
+
+      <!-- TARJETA PARA CARGAR ARCHIVO -->
       <section class="upload-card">
-        <div class="dropzone">
-          <div class="upload-circle">⬆</div>
-          <h2>Arrastra tu archivo Excel aquí</h2>
-          <p>o selecciona un archivo desde tu equipo (.xlsx, máximo 10 MB)</p>
-          <label class="btn-primary-sm file-label">
-            Seleccionar archivo
-            <input type="file" accept=".xlsx,.xls" hidden />
+
+        <!-- ZONA DE ARRASTRAR Y SOLTAR -->
+        <div
+          class="dropzone"
+          [class.is-dragging]="arrastrandoArchivo"
+          (dragover)="permitirSoltar($event)"
+          (dragleave)="salirArrastre($event)"
+          (drop)="alSoltarArchivo($event)"
+        >
+
+          <div class="upload-circle">
+            ⬆
+          </div>
+
+          <h2>
+            Arrastra tu archivo Excel aquí
+          </h2>
+
+          <p>
+            O selecciona un archivo desde tu equipo
+            (.xlsx, máximo 10 MB y hasta {{ maxRegistros }} registros).
+          </p>
+
+          <!-- SELECTOR DE ARCHIVOS -->
+          <label
+            for="archivo-excel-graduados"
+            class="btn-primary-sm file-label"
+            [class.is-disabled]="procesandoArchivo || enviandoCarga"
+          >
+            {{
+              procesandoArchivo
+                ? 'Leyendo archivo...'
+                : 'Seleccionar archivo'
+            }}
           </label>
-        </div>
 
-        <div class="requirements-box">
-          <h3>Requisitos del archivo</h3>
-          <ul>
-            <li>Utiliza la plantilla oficial con columnas: Nombre completo, Correo, Carnet, Año de graduación y Estado laboral.</li>
-            <li>Los correos electrónicos deben tener formato válido y no estar duplicados.</li>
-            <li>El año de graduación debe estar entre 1990 y el año actual.</li>
-          </ul>
-        </div>
-      </section>
+          <input
+            id="archivo-excel-graduados"
+            type="file"
+            class="file-input"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            [disabled]="procesandoArchivo || enviandoCarga"
+            (change)="alSeleccionarArchivo($event)"
+          />
 
-      <section class="summary-card">
-        <div class="summary-header">
-          <div>
-            <h2>Resumen de última carga</h2>
-            <p class="card-sub">graduados_2025_semestre1.xlsx · 15 jun. 2025</p>
-          </div>
-          <span class="status-pill">Procesado con observaciones</span>
-        </div>
+          @if (procesandoArchivo) {
 
-        <div class="summary-stats">
-          <div class="stat-box">
-            <strong>120</strong>
-            <span>Total procesados</span>
-          </div>
-          <div class="stat-box">
-            <strong class="text-green">116</strong>
-            <span>Importados</span>
-          </div>
-          <div class="stat-box">
-            <strong class="text-red">4</strong>
-            <span>Rechazados</span>
-          </div>
-        </div>
+            <p
+              class="processing-message"
+              role="status"
+            >
+              Validando los registros del Excel...
+            </p>
 
-        <div class="rejected-alert">
-          <div class="alert-left">
-            <span class="alert-icon">⚠</span>
-            <div>
-              <strong>4 registros rechazados</strong>
-              <p>Filas 14, 38, 72 y 105: correo inválido o carnet duplicado.</p>
+          }
+
+          @if (archivoValidado) {
+
+            <div class="selected-file">
+
+              <span aria-hidden="true">
+                📄
+              </span>
+
+              <div>
+
+                <strong>
+                  {{ nombreArchivo }}
+                </strong>
+
+                <small>
+                  {{
+                    cargaCompletada
+                      ? 'Carga enviada a la API'
+                      : 'Archivo validado'
+                  }}
+                </small>
+
+              </div>
+
+              <button
+                type="button"
+                aria-label="Quitar archivo seleccionado"
+                (click)="limpiarAnalisis()"
+              >
+                ✕
+              </button>
+
             </div>
-          </div>
-          <button type="button" class="btn-download-error">⬇ Reporte de errores</button>
+
+          }
+
         </div>
+
+        <!-- REQUISITOS DEL ARCHIVO -->
+        <div class="requirements-box">
+
+          <h3>
+            Requisitos del archivo
+          </h3>
+
+          <ul>
+
+            <li>
+
+              Utiliza un archivo <strong>.xlsx</strong>
+              con las columnas: Nombre completo,
+              Correo, Carnet, Año de graduación
+              y Estado laboral.
+
+            </li>
+
+            <li>
+
+              Los correos electrónicos deben
+              tener formato válido y no estar
+              duplicados dentro del archivo.
+
+            </li>
+
+            <li>
+
+              Los carnets deben contener
+              <strong>dos letras y cinco números</strong>.
+              Ejemplo: <strong>RR23015</strong>.
+              No deben estar vacíos ni repetidos.
+
+            </li>
+
+            <li>
+
+              El año de graduación debe estar
+              entre 1950 y
+              {{ anioActual }}.
+
+            </li>
+
+            <li>
+
+              El nombre completo y el estado
+              laboral son obligatorios (estado laboral
+              hasta 30 caracteres).
+
+            </li>
+
+            <li>
+
+              Máximo {{ maxRegistros }} registros por archivo
+              en la primera hoja del Excel, con tamaño
+              hasta 10 MB.
+
+            </li>
+
+          </ul>
+
+        </div>
+
       </section>
+
+      <!-- RESUMEN DE ÚLTIMA CARGA -->
+      <section class="summary-card">
+
+        <div class="summary-header">
+
+          <div>
+
+            <h2>
+
+              {{
+                archivoValidado
+                  ? 'Resumen del archivo analizado'
+                  : 'Resumen de última carga'
+              }}
+
+            </h2>
+
+            <p class="card-sub">
+
+              {{ nombreResumen }}
+
+              ·
+
+              {{ fechaResumen }}
+
+            </p>
+
+          </div>
+
+          <span
+            class="status-pill"
+            [class.status-success]="
+              archivoValidado &&
+              (totalErroresActual === 0 || cargaCompletada)
+            "
+          >
+            {{ estadoResumen }}
+          </span>
+
+        </div>
+
+        <!-- ESTADÍSTICAS -->
+        <div class="summary-stats">
+
+          <div class="stat-box">
+
+            <strong>
+              {{ totalResumen }}
+            </strong>
+
+            <span>
+              Total analizados
+            </span>
+
+          </div>
+
+          <div class="stat-box">
+
+            <strong class="text-green">
+              {{ validosResumen }}
+            </strong>
+
+            <span>
+              Registros válidos
+            </span>
+
+          </div>
+
+          <div class="stat-box">
+
+            <strong class="text-red">
+              {{ rechazadosResumen }}
+            </strong>
+
+            <span>
+              Registros rechazados
+            </span>
+
+          </div>
+
+        </div>
+
+        <!-- ALERTA DE REGISTROS CON ERRORES -->
+        @if (rechazadosResumen > 0) {
+
+          <div class="rejected-alert">
+
+            <div class="alert-left">
+
+              <span class="alert-icon">
+                ⚠
+              </span>
+
+              <div>
+
+                <strong>
+
+                  {{ rechazadosResumen }}
+
+                  {{
+                    rechazadosResumen === 1
+                      ? 'registro con observaciones'
+                      : 'registros con observaciones'
+                  }}
+
+                </strong>
+
+                <p>
+
+                  {{
+                    rechazadosResumen === 1
+                      ? 'Un registro contiene campos inválidos o duplicados.'
+                      : 'Algunos registros contienen campos inválidos o duplicados.'
+                  }}
+
+                  Puedes consultar la vista previa y descargar el reporte.
+
+                </p>
+
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              class="btn-download-error"
+              [disabled]="!archivoValidado"
+              (click)="descargarReporteErrores()"
+            >
+              ⬇ Reporte de errores
+            </button>
+
+          </div>
+
+        } @else if (archivoValidado) {
+
+          <div class="success-alert">
+
+            <span aria-hidden="true">
+              ✓
+            </span>
+
+            <div>
+
+              <strong>
+                No se encontraron errores
+              </strong>
+
+              <p>
+                Todos los registros del archivo pasaron las validaciones.
+              </p>
+
+            </div>
+
+          </div>
+
+        }
+
+      </section>
+
+      <!-- HISTORIAL DE CARGAS -->
+      @if (historialCargas.length > 0) {
+
+        <section class="summary-card">
+
+          <div class="summary-header">
+
+            <div>
+
+              <h2>Historial de cargas masivas</h2>
+
+              <p class="card-sub">
+                Página {{ pagina }} de {{ totalPaginasHistorial }} · Total en servidor: {{ totalHistorialServidor }}
+              </p>
+
+            </div>
+
+          </div>
+
+          <div class="preview-table-wrapper">
+
+            <table class="preview-table">
+
+              <thead>
+
+                <tr>
+
+                  <th>Archivo</th>
+
+                  <th>Fecha</th>
+
+                  <th>Total</th>
+
+                  <th>Válidos</th>
+
+                  <th>Rechazados</th>
+
+                  <th>Estado</th>
+
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (carga of historialCargas; track carga.id) {
+
+                  <tr>
+
+                    <td>{{ carga.archivo }}</td>
+
+                    <td>{{ carga.fecha }}</td>
+
+                    <td>{{ carga.total }}</td>
+
+                    <td>{{ carga.validos }}</td>
+
+                    <td>{{ carga.rechazados }}</td>
+
+                    <td>{{ carga.estado }}</td>
+
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          <div class="preview-actions">
+
+            <span>
+              Mostrando {{ historialCargas.length }} de {{ totalHistorialServidor }} cargas en servidor
+            </span>
+
+            <div class="preview-buttons">
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="pagina <= 1"
+                (click)="irAPaginaHistorial(pagina - 1)"
+              >
+                Anterior
+              </button>
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="pagina >= totalPaginasHistorial"
+                (click)="irAPaginaHistorial(pagina + 1)"
+              >
+                Siguiente
+              </button>
+
+              <label for="tamano-pagina-historial">
+                Por página:
+              </label>
+
+              <select
+                id="tamano-pagina-historial"
+                [value]="tamano"
+                (change)="cambiarTamanoHistorial(+$any($event.target).value)"
+              >
+                <option [value]="5">5</option>
+                <option [value]="10">10</option>
+                <option [value]="20">20</option>
+              </select>
+
+            </div>
+
+          </div>
+
+        </section>
+
+      }
+
+      <!-- VISTA PREVIA DE ARCHIVO -->
+      @if (archivoValidado) {
+
+        <section class="preview-card">
+
+          <div class="preview-header">
+
+            <div>
+
+              <h2>
+                Vista previa de registros
+              </h2>
+
+              <p class="card-sub">
+
+                Revisa las filas y los resultados de validación antes de enviar la carga.
+
+              </p>
+
+            </div>
+
+            <button
+              type="button"
+              class="btn-outline-sm"
+              (click)="alternarFiltroErrores()"
+            >
+              {{
+                soloErrores
+                  ? 'Mostrar todos'
+                  : 'Solo errores'
+              }}
+            </button>
+
+          </div>
+
+          <div class="preview-counter">
+
+            <span>
+
+              Mostrando
+              {{ registrosVistaPrevia.length }}
+              de
+              {{ registrosFiltrados.length }}
+              registros
+
+            </span>
+
+            <span>
+
+              {{
+                soloErrores
+                  ? 'Registros con observaciones'
+                  : 'Todos los registros'
+              }}
+
+            </span>
+
+          </div>
+
+          <div class="preview-table-wrapper">
+
+            <table class="preview-table">
+
+              <thead>
+
+                <tr>
+
+                  <th>Fila</th>
+
+                  <th>Nombre completo</th>
+
+                  <th>Correo</th>
+
+                  <th>Carnet</th>
+
+                  <th>Año</th>
+
+                  <th>Estado laboral</th>
+
+                  <th>Validación</th>
+
+                  <th>Estado de carga</th>
+
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (
+                  registro of registrosVistaPrevia;
+                  track registro.fila
+                ) {
+
+                  <tr
+                    [class.row-error]="
+                      registro.errores.length > 0
+                    "
+                  >
+
+                    <td>
+                      {{ registro.fila }}
+                    </td>
+
+                    <td>
+                      {{ registro.nombre || '—' }}
+                    </td>
+
+                    <td>
+                      {{ registro.correo || '—' }}
+                    </td>
+
+                    <td>
+                      {{ registro.carnet || '—' }}
+                    </td>
+
+                    <td>
+                      {{ registro.anio || '—' }}
+                    </td>
+
+                    <td>
+                      {{ registro.estadoLaboral || '—' }}
+                    </td>
+
+                    <td>
+
+                      @if (registro.errores.length === 0) {
+
+                        <span class="row-status row-valid">
+                          ✓ Sin errores
+                        </span>
+
+                      } @else {
+
+                        <span class="row-status row-invalid">
+                          ⚠ Con errores
+                        </span>
+
+                        <ul class="row-errors">
+
+                          @for (
+                            error of registro.errores;
+                            track error
+                          ) {
+
+                            <li>
+                              {{ error }}
+                            </li>
+
+                          }
+
+                        </ul>
+
+                      }
+
+                    </td>
+
+                    <td>
+
+                      @if (registro.errores.length > 0) {
+
+                        <span class="row-status row-invalid">
+                          {{ obtenerEstadoRegistro(registro) }}
+                        </span>
+
+                      } @else if (cargaCompletada) {
+
+                        <span>
+                          {{ obtenerEstadoRegistro(registro) }}
+                        </span>
+
+                      } @else {
+
+                        <span class="row-status row-valid">
+                          {{ obtenerEstadoRegistro(registro) }}
+                        </span>
+
+                      }
+
+                    </td>
+
+                  </tr>
+
+                } @empty {
+
+                  <tr>
+
+                    <td
+                      colspan="8"
+                      class="empty-table"
+                    >
+                      No hay registros que coincidan con este filtro.
+                    </td>
+
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          @if (hayMasRegistros) {
+
+            <button
+              type="button"
+              class="show-more-button"
+              (click)="mostrarMasRegistros()"
+            >
+              Mostrar más registros
+            </button>
+
+          }
+
+          <div class="preview-actions">
+
+            <p>
+
+              {{
+                cargaCompletada
+                  ? 'La carga masiva fue enviada y el historial se actualizó.'
+                  : 'Los registros válidos se enviarán al servidor al confirmar la carga.'
+              }}
+
+            </p>
+
+            <div class="preview-buttons">
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="enviandoCarga"
+                (click)="limpiarAnalisis()"
+              >
+                Limpiar
+              </button>
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="!archivoValidado"
+                (click)="descargarReporteResultados()"
+              >
+                ⬇ Reporte completo
+              </button>
+
+              <button
+                type="button"
+                class="btn-primary-sm"
+                [disabled]="
+                  totalValidosActual === 0 ||
+                  cargaCompletada ||
+                  procesandoArchivo ||
+                  enviandoCarga
+                "
+                (click)="abrirConfirmacion()"
+              >
+
+                {{
+                  cargaCompletada
+                    ? 'Carga enviada'
+                    : 'Confirmar carga'
+                }}
+
+              </button>
+
+            </div>
+
+          </div>
+
+        </section>
+
+      }
+
     </main>
+
   </div>
+
+  <!-- VENTANA DE CONFIRMACIÓN -->
+  @if (confirmacionAbierta) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarConfirmacion()"
+    >
+
+      <section
+        class="confirmation-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-confirmacion-carga"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <h2 id="titulo-confirmacion-carga">
+            Confirmar carga masiva
+          </h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cancelar carga"
+            (click)="cerrarConfirmacion()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <p class="modal-description">
+
+          Se enviarán
+
+          <strong>
+            {{ totalValidosActual }}
+          </strong>
+
+          {{
+            totalValidosActual === 1
+              ? 'registro válido a la API.'
+              : 'registros válidos a la API.'
+          }}
+
+        </p>
+
+        @if (totalErroresActual > 0) {
+
+          <p class="modal-description">
+
+            <strong>
+              {{ totalErroresActual }}
+            </strong>
+
+            {{
+              totalErroresActual === 1
+                ? 'registro con errores no se incluirá en el envío.'
+                : 'registros con errores no se incluirán en el envío.'
+            }}
+
+          </p>
+
+        }
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="btn-outline-sm"
+            [disabled]="enviandoCarga"
+            (click)="cerrarConfirmacion()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary-sm"
+            [disabled]="enviandoCarga"
+            (click)="confirmarCarga()"
+          >
+            {{ enviandoCarga ? 'Enviando...' : 'Confirmar carga' }}
+          </button>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  }
+
+  <!-- VENTANA DE ACCESO Y SEGURIDAD -->
+  @if (seguridadAbierta) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarSeguridad()"
+    >
+
+      <section
+        class="security-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-seguridad"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <h2 id="titulo-seguridad">
+            🔒 Acceso y seguridad
+          </h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar seguridad"
+            (click)="cerrarSeguridad()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <p class="security-description">
+          Sesión iniciada como <strong>{{ nombreAdminVisible }} · Administrador</strong>.
+        </p>
+
+        <div class="security-row">
+
+          <span>Correo de acceso</span>
+          <strong>{{ correoAdmin || 'No disponible' }}</strong>
+
+        </div>
+
+        <div class="security-row">
+
+          <span>Rol</span>
+          <strong>Administrador</strong>
+
+        </div>
+
+        <button
+          type="button"
+          class="btn-primary-sm security-close-button"
+          (click)="cerrarSeguridad()"
+        >
+          Cerrar
+        </button>
+
+      </section>
+
+    </div>
+
+  }
+
 </div>

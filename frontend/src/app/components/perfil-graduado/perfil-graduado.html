@@ -1,9 +1,13 @@
 <div class="dashboard-layout">
-  <!-- Menú Lateral Graduado -->
-  <aside class="dashboard-sidebar">
+
+  <!-- MENÚ DEL GRADUADO -->
+  <aside id="menu-lateral-graduado" class="dashboard-sidebar"
+         [class.mobile-open]="menuAbierto">
+
     <div class="sidebar-brand">
       <span class="ues-badge">
-      <img src="/ues.png" alt="Universidad Nacional" width="50" height="50">
+        <img src="/ues.png" alt="Universidad de El Salvador"
+             width="50" height="50">
       </span>
       <div>
         <strong>Portal de Graduados</strong>
@@ -11,19 +15,38 @@
       </div>
     </div>
 
+    <button type="button" class="sidebar-close-button"
+            aria-label="Cerrar menú" (click)="cerrarMenu()">✕</button>
+
     <div class="nav-section-title">MENÚ PRINCIPAL</div>
+
     <nav class="sidebar-nav">
-      <a routerLink="/dashboard" class="nav-item">🏠 Resumen</a>
-      <a routerLink="/perfil-graduado" class="nav-item active">👤 Mi perfil</a>
-      <a routerLink="/bolsa-interna" class="nav-item">💼 Bolsa de trabajo</a>
-      <a routerLink="/mis-postulaciones" class="nav-item">📄 Mis postulaciones</a>
+      <a routerLink="/dashboard" class="nav-item"
+         (click)="cerrarMenu()">🏠 Resumen</a>
+
+      <a routerLink="/perfil-graduado" class="nav-item active"
+         (click)="cerrarMenu()">👤 Mi perfil</a>
+
+      <a routerLink="/bolsa-interna" class="nav-item"
+         (click)="cerrarMenu()">💼 Bolsa de trabajo</a>
+
+      <a routerLink="/mis-postulaciones" class="nav-item"
+         (click)="cerrarMenu()">📄 Mis postulaciones</a>
     </nav>
 
     <div class="sidebar-bottom">
       <nav class="sidebar-nav">
-        <a routerLink="/dashboard" class="nav-item">🔒 Acceso y seguridad</a>
-        <a routerLink="/" class="nav-item text-red">🚪 Cerrar sesión</a>
+        <button type="button" class="nav-item perfil-nav-button"
+                (click)="abrirSeguridad()">
+          🔒 Acceso y seguridad
+        </button>
+
+        <button type="button" class="nav-item perfil-nav-button text-red"
+                (click)="cerrarSesion()">
+          🚪 Cerrar sesión
+        </button>
       </nav>
+
       <div class="sidebar-footer-card">
         <small>Universidad de El Salvador</small>
         <span>Facultad de Ingeniería</span>
@@ -31,194 +54,726 @@
     </div>
   </aside>
 
-  <!-- Contenido Principal -->
+  <button type="button" class="mobile-backdrop"
+          [class.visible]="menuAbierto"
+          (click)="cerrarMenu()" tabindex="-1"
+          aria-label="Cerrar menú de navegación"></button>
+
+  <!-- CONTENIDO PRINCIPAL -->
   <main class="dashboard-main">
+
     <header class="dashboard-topbar">
+      <button type="button" class="mobile-menu-button"
+              (click)="alternarMenu()"
+              [attr.aria-expanded]="menuAbierto"
+              [attr.aria-label]="menuAbierto ? 'Cerrar menú' : 'Abrir menú'"
+              aria-controls="menu-lateral-graduado">☰</button>
+
       <span></span>
+
       <div class="user-profile-badge">
-        <span class="notification-icon">🔔</span>
+        <div class="perfil-notif-contenedor">
+
+          <button
+            type="button"
+            class="notification-icon perfil-notif-boton"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
+            [attr.aria-expanded]="notificacionesAbiertas"
+            (click)="alternarNotificaciones()"
+          >
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
+          </button>
+
+          @if (notificacionesAbiertas) {
+
+            <div
+              class="perfil-notif-panel"
+              role="region"
+              aria-label="Notificaciones"
+            >
+
+              <div class="notifications-header">
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
+
+                <button
+                  type="button"
+                  class="notifications-close"
+                  aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
+                >
+                  ✕
+                </button>
+
+              </div>
+
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
+
+              @if (bandeja.cargando()) {
+
+                <p>Cargando notificaciones...</p>
+
+              } @else {
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
+                  >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
+                    <div>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
+                      <p>{{ noti.mensaje }}</p>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
+                    </div>
+
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
+              }
+
+            </div>
+
+          }
+
+        </div>
+
         <div class="user-avatar-name">
-          <strong>Carlos Martínez</strong>
+          <strong>{{ nombreVisible }}</strong>
           <small>Graduado</small>
         </div>
       </div>
     </header>
 
     <div class="dashboard-content profile-content">
+
+      <!-- ENCABEZADO -->
       <div class="profile-header-row">
         <div>
           <span class="mi-portal">MI INFORMACIÓN</span>
           <h1>Mi perfil profesional</h1>
           <p>Mantén tu información actualizada para recibir mejores oportunidades.</p>
         </div>
-        <button class="btn-save-changes">✓ Guardar cambios</button>
+
+        <button type="button" class="btn-save-changes"
+                [disabled]="cargando || guardandoPerfil"
+                (click)="guardarCambios()">
+          {{ guardandoPerfil ? 'Guardando...' : '✓ Guardar cambios' }}
+        </button>
       </div>
 
+      @if (cargando) {
+        <p class="perfil-pendiente" role="status">
+          Cargando información de tu perfil...
+        </p>
+      }
+
+      @if (errorFormulario) {
+        <p class="perfil-mensaje error" role="alert">
+          {{ errorFormulario }}
+        </p>
+      }
+
+      @if (mensaje) {
+        <p class="perfil-mensaje exito" role="status">
+          {{ mensaje }}
+        </p>
+      }
+
+      @if (cambiosPendientes) {
+        <p class="perfil-pendiente">
+          ● Tienes cambios pendientes de guardar.
+        </p>
+      }
+
+      @if (errorArchivo) {
+        <p class="perfil-mensaje error" role="alert">
+          {{ errorArchivo }}
+        </p>
+      }
+
       <div class="profile-grid">
-        <!-- Columna Izquierda: Formularios -->
+
+        <!-- COLUMNA IZQUIERDA -->
         <div class="profile-forms-col">
-          <div class="card form-section-card">
+
+          <!-- DATOS PERSONALES -->
+          <section class="card form-section-card">
             <div class="section-card-title">
               <h3>Datos personales</h3>
               <small>Información básica de contacto.</small>
             </div>
-            <div class="form-row-2">
-              <div class="input-group">
-                <label>Nombre completo</label>
-                <input type="text" class="input-control" value="Carlos Eduardo Martínez López">
-              </div>
-              <div class="input-group">
-                <label>Correo electrónico</label>
-                <input type="email" class="input-control" value="carlos.martinez@gmail.com">
-              </div>
-            </div>
-            <div class="form-row-2">
-              <div class="input-group">
-                <label>Teléfono</label>
-                <input type="text" class="input-control" value="+503 7777-1234">
-              </div>
-              <div class="input-group">
-                <label>Ubicación</label>
-                <select class="input-control">
-                  <option>San Salvador</option>
-                  <option>San Miguel</option>
-                  <option>Santa Ana</option>
-                </select>
-              </div>
-            </div>
-            <div class="input-group">
-              <label>Biografía profesional</label>
-              <textarea class="input-control textarea-control">Desarrollador frontend con interés en crear productos digitales accesibles y de alto impacto.</textarea>
-            </div>
-          </div>
 
-          <div class="card form-section-card">
+            <div class="form-row-2">
+              <div class="input-group">
+                <label for="perfil-nombres">Nombres *</label>
+                <input id="perfil-nombres" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.nombres"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+
+              <div class="input-group">
+                <label for="perfil-apellidos">Apellidos *</label>
+                <input id="perfil-apellidos" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.apellidos"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="input-group">
+                <label for="perfil-correo">Correo electrónico</label>
+                <input id="perfil-correo" type="email"
+                       class="input-control"
+                       [value]="graduado?.correo || ''"
+                       disabled>
+              </div>
+
+              <div class="input-group">
+                <label for="perfil-telefono">Teléfono *</label>
+                <input id="perfil-telefono" type="tel"
+                       class="input-control" maxlength="22" required
+                       [(ngModel)]="perfil.telefono"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="input-group">
+                <label for="perfil-ubicacion">Ubicación *</label>
+                <input id="perfil-ubicacion" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.ubicacion"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+
+              <div class="input-group">
+                <label for="perfil-area">Área de trabajo o especialidad *</label>
+                <input id="perfil-area" type="text"
+                       class="input-control" maxlength="100" required
+                       [(ngModel)]="perfil.areaTrabajo"
+                       (ngModelChange)="marcarPendiente()">
+              </div>
+            </div>
+          </section>
+
+          <!-- INFORMACIÓN ACADÉMICA -->
+          <section class="card form-section-card">
             <div class="section-card-title">
               <h3>Información académica y laboral</h3>
               <small>Cuéntanos sobre tu situación actual.</small>
             </div>
+
             <div class="form-row-2">
               <div class="input-group">
-                <label>Estado académico</label>
-                <select class="input-control">
-                  <option>Graduado</option>
-                  <option>Egresado</option>
+                <label for="perfil-academico">Estado académico</label>
+                <select id="perfil-academico" class="input-control"
+                        [(ngModel)]="perfil.estadoAcademico"
+                        (ngModelChange)="marcarPendiente()">
+                  @for (estado of estadosAcademicos; track estado) {
+                    <option [value]="estado">{{ estado }}</option>
+                  }
                 </select>
               </div>
-              <div class="input-group">
-                <label>Año de graduación</label>
-                <select class="input-control">
-                  <option>2023</option>
-                  <option>2022</option>
-                  <option>2021</option>
-                </select>
-              </div>
-            </div>
-            <div class="input-group">
-              <label>Estado laboral</label>
-              <div class="radio-group-flex">
-                <label><input type="radio" name="laboral" checked> Empleado en TI</label>
-                <label><input type="radio" name="laboral"> Fuera de TI</label>
-                <label><input type="radio" name="laboral"> Emprendedor</label>
-                <label><input type="radio" name="laboral"> Buscando empleo</label>
-                <label><input type="radio" name="laboral"> Estudiando</label>
-              </div>
-            </div>
-          </div>
 
-          <div class="card form-section-card">
+              <div class="input-group">
+                <label for="perfil-anio">Año de graduación</label>
+                <select id="perfil-anio" class="input-control"
+                        [(ngModel)]="perfil.anioGraduacion"
+                        (ngModelChange)="marcarPendiente()">
+                  @for (anio of anios; track anio) {
+                    <option [ngValue]="anio">{{ anio }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="input-group">
+              <span class="perfil-label">Estado laboral</span>
+
+              <div class="radio-group-flex">
+                @for (estado of estadosLaborales; track estado) {
+                  <label>
+                    <input type="radio" name="perfil-laboral"
+                           [value]="estado"
+                           [(ngModel)]="perfil.estadoLaboral"
+                           (ngModelChange)="marcarPendiente()">
+                    {{ estado }}
+                  </label>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- EXPERIENCIAS Y PROYECTOS -->
+          <section class="card form-section-card">
             <div class="section-card-title-action">
               <div>
                 <h3>Experiencia y proyectos</h3>
                 <small>Muestra lo que has construido.</small>
               </div>
-              <button class="btn-add-item">+ Agregar</button>
+
+              <button type="button" class="btn-add-item"
+                      (click)="agregarExperiencia()">
+                + Agregar
+              </button>
             </div>
 
-            <div class="experience-item">
-              <div class="exp-icon sv">SV</div>
-              <div class="exp-details">
-                <h4>Desarrollador Frontend Junior</h4>
-                <p class="company-sub">Soluciones Digitales SV · Tiempo completo</p>
-                <small class="date-sub">Enero 2024 - Actualidad</small>
-                <p class="exp-desc">Desarrollo de interfaces web responsivas y mantenimiento de plataformas internas.</p>
-              </div>
-              <button class="btn-edit-icon">✏️</button>
-            </div>
+            @for (exp of experiencias; track exp.idExperiencia) {
+              <div class="experience-item">
+                <div class="exp-icon sv">SV</div>
 
-            <div class="experience-item">
-              <div class="exp-icon pf">PF</div>
-              <div class="exp-details">
-                <h4>Plataforma de gestión académica</h4>
-                <p class="company-sub">Proyecto personal</p>
-                <small class="date-sub">2023</small>
-                <p class="exp-desc">Aplicación web para seguimiento de actividades y calificaciones.</p>
+                <div class="exp-details">
+                  <h4>{{ exp.cargo }}</h4>
+                  <p class="company-sub">{{ exp.empresa }}</p>
+                  <small class="date-sub">
+                    {{ exp.fechaInicio }} — {{ exp.fechaFin || 'Actualidad' }}
+                  </small>
+                  <p class="exp-desc">{{ exp.descripcion }}</p>
+                </div>
+
+                <button type="button" class="btn-edit-icon"
+                        [attr.aria-label]="'Editar ' + exp.cargo"
+                        (click)="editarExperiencia(exp)">
+                  ✏️
+                </button>
               </div>
-              <button class="btn-edit-icon">✏️</button>
-            </div>
-          </div>
+            }
+
+            @for (proy of proyectos; track proy.idProyecto) {
+              <div class="experience-item">
+                <div class="exp-icon pf">PF</div>
+
+                <div class="exp-details">
+                  <h4>{{ proy.nombreProyecto }}</h4>
+                  <p class="company-sub">{{ proy.tecnologiasUtilizadas }}</p>
+                  @if (proy.urlProyecto) {
+                    <small class="date-sub">{{ proy.urlProyecto }}</small>
+                  }
+                  <p class="exp-desc">{{ proy.descripcion }}</p>
+                </div>
+
+                <button type="button" class="btn-edit-icon"
+                        [attr.aria-label]="'Editar ' + proy.nombreProyecto"
+                        (click)="editarProyecto(proy)">
+                  ✏️
+                </button>
+              </div>
+            }
+
+            @if (experiencias.length === 0 && proyectos.length === 0) {
+              <p class="perfil-texto-secundario">
+                No hay experiencias ni proyectos registrados. Usa «+ Agregar».
+              </p>
+            }
+          </section>
         </div>
 
-        <!-- Columna Derecha -->
+        <!-- COLUMNA DERECHA -->
         <div class="profile-sidebar-col">
-          <div class="card profile-user-card text-center">
+
+          <!-- TARJETA DEL GRADUADO -->
+          <section class="card profile-user-card">
             <div class="avatar-large-container">
-              <span class="avatar-large">CM</span>
-              <span class="edit-avatar-badge">✏️</span>
+              <span class="avatar-large">{{ iniciales }}</span>
             </div>
-            <h3>Carlos Martínez</h3>
-            <p class="user-role-title">Desarrollador Frontend</p>
-            <div class="verified-badge-pill">✓ Graduado verificado</div>
+
+            <h3>{{ nombreVisible }}</h3>
+            <p class="user-role-title">{{ perfil.areaTrabajo || 'Ingeniería de Sistemas' }}</p>
+
+            <div class="verified-badge-pill">
+              {{ graduado?.verificado ? '✓ Cuenta verificada' : '⏳ Pendiente de verificación' }}
+            </div>
+
             <div class="profile-completion-box">
               <div class="comp-flex">
-                <span class="comp-num">72%</span>
+                <span class="comp-num">{{ porcentajePerfil }}%</span>
                 <small>Perfil completo</small>
               </div>
-              <div class="progress-bar-bg">
-                <div class="progress-bar-fill" style="width: 72%;"></div>
-              </div>
-            </div>
-          </div>
 
-          <div class="card">
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill"
+                     [style.width.%]="porcentajePerfil"></div>
+              </div>
+
+              @if (graduado?.carnet) {
+                <small>Carnet: {{ graduado?.carnet }}</small>
+              }
+            </div>
+          </section>
+
+          <!-- HABILIDADES -->
+          <section class="card">
             <div class="section-title-row">
               <h3>Habilidades</h3>
-              <span class="edit-icon-sm">✏️</span>
-            </div>
-            <div class="tags-container">
-              <span>React</span>
-              <span>TypeScript</span>
-              <span>JavaScript</span>
-              <span>HTML & CSS</span>
-              <span>Git</span>
-              <span>Figma</span>
-              <span class="tag-add">+ Agregar</span>
-            </div>
-          </div>
 
-          <div class="card">
+              <button type="button"
+                      class="edit-icon-sm perfil-icon-button"
+                      [attr.aria-label]="editandoHabilidades ? 'Terminar edición' : 'Editar habilidades'"
+                      (click)="editandoHabilidades = !editandoHabilidades">
+                ✏️
+              </button>
+            </div>
+
+            <div class="tags-container">
+              @for (habilidad of habilidades; track habilidad.idHabilidad) {
+                <span class="perfil-tag">
+                  {{ habilidad.nombreHabilidad }}
+
+                  @if (editandoHabilidades) {
+                    <button type="button" class="perfil-quitar-tag"
+                            [disabled]="guardandoHabilidad"
+                            [attr.aria-label]="'Eliminar ' + habilidad.nombreHabilidad"
+                            (click)="quitarHabilidad(habilidad)">
+                      ×
+                    </button>
+                  }
+                </span>
+              }
+
+              @if (!editandoHabilidades) {
+                <button type="button" class="tag-add"
+                        (click)="editandoHabilidades = true">
+                  + Agregar
+                </button>
+              }
+            </div>
+
+            @if (editandoHabilidades) {
+              <div class="perfil-agregar-habilidad">
+                <select class="input-control"
+                        aria-label="Seleccionar habilidad"
+                        [(ngModel)]="idHabilidadSeleccionada">
+                  <option [ngValue]="null">Selecciona una habilidad...</option>
+                  @for (hab of habilidadesDisponibles; track hab.idHabilidad) {
+                    <option [ngValue]="hab.idHabilidad">
+                      {{ hab.nombreHabilidad }} ({{ hab.categoria }})
+                    </option>
+                  }
+                </select>
+
+                <button type="button" class="btn-add-item"
+                        [disabled]="guardandoHabilidad || !idHabilidadSeleccionada"
+                        (click)="agregarHabilidad()">
+                  Agregar
+                </button>
+              </div>
+
+              @if (errorHabilidad) {
+                <p class="perfil-error-corto" role="alert">
+                  {{ errorHabilidad }}
+                </p>
+              }
+            }
+          </section>
+
+          <!-- ENLACES Y DOCUMENTOS -->
+          <section class="card perfil-documentos">
             <h3>Enlaces y documentos</h3>
+
             <div class="link-item-group">
-              <label>Portafolio</label>
-              <input type="text" class="input-control" value="carlosmartinez.dev" readonly>
+              <label for="perfil-portafolio">Portafolio o LinkedIn</label>
+              <input id="perfil-portafolio" type="url"
+                     class="input-control" maxlength="200"
+                     placeholder="https://github.com/usuario"
+                     [(ngModel)]="perfil.portafolioEnlace"
+                     (ngModelChange)="marcarPendiente()">
             </div>
-            <div class="link-item-group">
-              <label>LinkedIn</label>
-              <input type="text" class="input-control" value="linkedin.com/in/cmartinez" readonly>
-            </div>
+
             <div class="cv-upload-box">
               <div class="cv-info">
                 <span class="cv-file-icon">📄</span>
+
                 <div>
-                  <strong>CV_Carlos_Martinez.pdf</strong>
-                  <small>Actualizado hace 2 meses</small>
+                  <strong>
+                    {{ cvNombreActual || 'Sin currículum adjunto' }}
+                  </strong>
+
+                  <small>
+                    {{ subiendoCv
+                      ? 'Subiendo archivo PDF...'
+                      : cvNombreActual
+                        ? 'PDF guardado en el servidor'
+                        : 'Sube tu CV en formato PDF (máx. 5 MB)' }}
+                  </small>
                 </div>
               </div>
-              <button class="btn-upload-icon">📤</button>
+
+              @if (cvNombreActual) {
+                <button type="button" class="btn-upload-icon"
+                        [disabled]="descargandoCv"
+                        (click)="descargarCv()"
+                        aria-label="Descargar currículum en PDF">
+                  📥
+                </button>
+              }
+
+              <button type="button" class="btn-upload-icon"
+                      [disabled]="subiendoCv"
+                      (click)="cvInput.click()"
+                      aria-label="Subir currículum en PDF">
+                📤
+              </button>
+
+              <input #cvInput type="file"
+                     class="perfil-input-oculto"
+                     accept=".pdf,application/pdf"
+                     (change)="seleccionarCv($event)"
+                     aria-label="Seleccionar archivo PDF">
             </div>
-          </div>
+          </section>
+
         </div>
       </div>
     </div>
   </main>
+
+  <!-- VENTANA PARA AGREGAR O EDITAR EXPERIENCIAS / PROYECTOS -->
+  @if (modalItemAbierto) {
+    <div class="perfil-modal-fondo"
+         (click)="cerrarItem()">
+
+      <section class="perfil-modal"
+               role="dialog" aria-modal="true"
+               aria-labelledby="perfil-modal-titulo"
+               (click)="$event.stopPropagation()">
+
+        <div class="perfil-modal-cabecera">
+          <h2 id="perfil-modal-titulo">
+            {{ itemFormulario.id ? 'Editar' : 'Agregar' }}
+            {{ itemFormulario.tipo === 'Experiencia' ? 'experiencia laboral' : 'proyecto' }}
+          </h2>
+
+          <button type="button" class="perfil-cerrar"
+                  aria-label="Cerrar"
+                  (click)="cerrarItem()">✕</button>
+        </div>
+
+        <div class="input-group">
+          <label for="exp-tipo">Tipo</label>
+          <select id="exp-tipo" class="input-control"
+                  [disabled]="itemFormulario.id !== 0"
+                  [(ngModel)]="itemFormulario.tipo">
+            <option value="Experiencia">Experiencia laboral</option>
+            <option value="Proyecto">Proyecto</option>
+          </select>
+        </div>
+
+        @if (itemFormulario.tipo === 'Experiencia') {
+          <div class="input-group">
+            <label for="exp-cargo">Cargo o puesto *</label>
+            <input id="exp-cargo" type="text"
+                   class="input-control" maxlength="100"
+                   [(ngModel)]="itemFormulario.cargo">
+          </div>
+
+          <div class="input-group">
+            <label for="exp-empresa">Empresa o institución *</label>
+            <input id="exp-empresa" type="text"
+                   class="input-control" maxlength="120"
+                   [(ngModel)]="itemFormulario.empresa">
+          </div>
+
+          <div class="form-row-2">
+            <div class="input-group">
+              <label for="exp-inicio">Fecha de inicio *</label>
+              <input id="exp-inicio" type="date"
+                     class="input-control"
+                     [(ngModel)]="itemFormulario.fechaInicio">
+            </div>
+
+            <div class="input-group">
+              <label for="exp-fin">Fecha de fin (opcional)</label>
+              <input id="exp-fin" type="date"
+                     class="input-control"
+                     [(ngModel)]="itemFormulario.fechaFin">
+            </div>
+          </div>
+        } @else {
+          <div class="input-group">
+            <label for="proy-nombre">Nombre del proyecto *</label>
+            <input id="proy-nombre" type="text"
+                   class="input-control" maxlength="120"
+                   [(ngModel)]="itemFormulario.nombreProyecto">
+          </div>
+
+          <div class="input-group">
+            <label for="proy-tec">Tecnologías utilizadas *</label>
+            <input id="proy-tec" type="text"
+                   class="input-control" maxlength="200"
+                   placeholder="Ej. Angular, TypeScript, PostgreSQL"
+                   [(ngModel)]="itemFormulario.tecnologiasUtilizadas">
+          </div>
+
+          <div class="input-group">
+            <label for="proy-url">Enlace del proyecto (opcional)</label>
+            <input id="proy-url" type="url"
+                   class="input-control" maxlength="200"
+                   placeholder="https://github.com/usuario/proyecto"
+                   [(ngModel)]="itemFormulario.urlProyecto">
+          </div>
+        }
+
+        <div class="input-group">
+          <label for="exp-descripcion">Descripción *</label>
+          <textarea id="exp-descripcion"
+                    class="input-control textarea-control"
+                    rows="3" maxlength="600"
+                    [(ngModel)]="itemFormulario.descripcion"></textarea>
+        </div>
+
+        @if (errorItem) {
+          <p class="perfil-error-corto" role="alert">
+            {{ errorItem }}
+          </p>
+        }
+
+        @if (confirmarEliminacion) {
+          <p class="perfil-error-corto">
+            Haz clic nuevamente en confirmar para eliminar este registro.
+          </p>
+        }
+
+        <div class="perfil-modal-acciones">
+          @if (itemFormulario.id) {
+            <button type="button" class="perfil-boton-peligro"
+                    [disabled]="guardandoItem"
+                    (click)="eliminarItem()">
+              {{ confirmarEliminacion
+                ? 'Confirmar eliminación'
+                : 'Eliminar' }}
+            </button>
+          }
+
+          <button type="button" class="btn-add-item"
+                  (click)="cerrarItem()">
+            Cancelar
+          </button>
+
+          <button type="button" class="btn-save-changes"
+                  [disabled]="guardandoItem"
+                  (click)="guardarItem()">
+            {{ guardandoItem ? 'Guardando...' : 'Guardar' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <!-- ACCESO Y SEGURIDAD -->
+  @if (seguridadAbierta) {
+    <div class="perfil-modal-fondo"
+         (click)="cerrarSeguridad()">
+
+      <section class="perfil-modal perfil-modal-seguridad"
+               role="dialog" aria-modal="true"
+               aria-labelledby="perfil-seguridad-titulo"
+               (click)="$event.stopPropagation()">
+
+        <div class="perfil-modal-cabecera">
+          <h2 id="perfil-seguridad-titulo">
+            🔒 Acceso y seguridad
+          </h2>
+
+          <button type="button" class="perfil-cerrar"
+                  aria-label="Cerrar"
+                  (click)="cerrarSeguridad()">✕</button>
+        </div>
+
+        <p>
+          Sesión iniciada con <strong>{{ graduado?.correo }}</strong>.
+          Si deseas finalizar tu sesión en este dispositivo, usa «Cerrar sesión» en el menú lateral.
+        </p>
+
+        <div class="perfil-modal-acciones">
+          <button type="button" class="btn-add-item"
+                  (click)="cerrarSeguridad()">
+            Cerrar
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
 </div>

@@ -1,67 +1,657 @@
 <div class="auth-layout">
+
+  <!-- PANEL IZQUIERDO INSTITUCIONAL -->
   <div class="auth-sidebar">
-    <!-- Mismo panel institucional izquierdo -->
+
+    <!-- LOGO E INFORMACIÓN DE LA UES -->
     <div class="brand-box">
+
       <span class="ues-badge">
-      <img src="/ues.png" alt="Universidad Nacional" width="50" height="50">
+        <img
+          src="/ues.png"
+          alt="Universidad Nacional"
+          width="50"
+          height="50"
+        >
       </span>
-      <div><strong>Portal de Graduados</strong><small>Ingeniería de Sistemas Informáticos</small></div>
+
+      <div>
+        <strong>Portal de Graduados</strong>
+        <small>Ingeniería de Sistemas Informáticos</small>
+      </div>
+
     </div>
+
+    <!-- CONTENIDO INSTITUCIONAL -->
     <div class="sidebar-content">
-      <span class="sub-title">COMUNIDAD PROFESIONAL UES</span>
-      <h1>Talento que transforma El Salvador.</h1>
-      <p>Conectamos el conocimiento y la experiencia de nuestros graduados con organizaciones que construyen el futuro.</p>
+
+      <span class="sub-title">
+        COMUNIDAD PROFESIONAL UES
+      </span>
+
+      <h1>
+        Talento que transforma El Salvador.
+      </h1>
+
+      <p>
+        Conectamos el conocimiento y la experiencia
+        de nuestros graduados con organizaciones
+        que construyen el futuro.
+      </p>
+
     </div>
+
+    <!-- TESTIMONIO -->
     <div class="testimonial-card">
-      <p>"El portal me permitió encontrar mi primera oportunidad profesional en tecnología."</p>
-      <div class="author-info"><span class="avatar">AM</span><div><strong>Andrea Menjívar</strong><small>Graduada EISI · 2023</small></div></div>
+
+      <p>
+        "El portal me permitió encontrar mi primera
+        oportunidad profesional en tecnología."
+      </p>
+
+      <div class="author-info">
+
+        <span class="avatar">
+          AM
+        </span>
+
+        <div>
+          <strong>Andrea Menjívar</strong>
+          <small>Graduada EISI · 2023</small>
+        </div>
+
+      </div>
+
     </div>
+
   </div>
 
+  <!-- PANEL DERECHO: REGISTRO -->
   <div class="auth-main">
+
     <div class="auth-form-container">
-      <a routerLink="/" class="back-link">&larr; Volver al inicio</a>
-      
-      <div class="form-header">
-        <h2>Crea tu cuenta</h2>
-        <p>Selecciona tu tipo de cuenta para comenzar.</p>
+
+      <!-- VOLVER AL INICIO -->
+      <a
+        routerLink="/"
+        class="back-link"
+      >
+        &larr; Volver al inicio
+      </a>
+
+      <!-- LOGO VISIBLE EN TELÉFONOS Y TABLETAS -->
+      <div class="mobile-brand">
+
+        <img
+          src="/ues.png"
+          alt="Logo de la Universidad de El Salvador"
+          class="mobile-brand-logo"
+          width="85"
+          height="85"
+        >
+
+        <strong>
+          Portal de Graduados
+        </strong>
+
+        <small>
+          Ingeniería de Sistemas Informáticos
+        </small>
+
       </div>
 
-      <div class="user-tabs">
-        <a routerLink="/registro-graduado" class="tab active">Graduado</a>
-        <a routerLink="/registro-empresa" class="tab">Empresa</a>
-      </div>
+      @if (!registroCompletado) {
 
-      <form class="form" (submit)="$event.preventDefault()">
-        <div class="input-group">
-          <label>Nombre completo</label>
-          <input type="text" placeholder="Ej. María López" class="input-control">
+        <!-- ENCABEZADO -->
+        <div class="form-header">
+
+          <h2>
+            Crea tu cuenta
+          </h2>
+
+          <p>
+            Selecciona tu tipo de cuenta para comenzar.
+          </p>
+
         </div>
 
-        <div class="input-group">
-          <label>Carnet universitario</label>
-          <input type="text" placeholder="Ej. LM18001" class="input-control">
+        <!-- PESTAÑAS DE REGISTRO -->
+        <div class="user-tabs">
+
+          <a
+            routerLink="/registro-graduado"
+            class="tab active"
+            aria-current="page"
+          >
+            Graduado
+          </a>
+
+          <a
+            routerLink="/registro-empresa"
+            class="tab"
+          >
+            Empresa
+          </a>
+
         </div>
 
-        <div class="input-group">
-          <label>Correo electrónico</label>
-          <input type="email" placeholder="correo@ejemplo.com" class="input-control">
-        </div>
+        <!-- FORMULARIO DE REGISTRO -->
+        <form
+          class="form"
+          #formRegistro="ngForm"
+          (ngSubmit)="registrarGraduado(formRegistro)"
+        >
 
-        <div class="input-group">
-          <label>Contraseña</label>
-          <input type="password" placeholder="Mínimo 8 caracteres" class="input-control">
-        </div>
+          <!-- NOMBRES -->
+          <div class="input-group">
 
-        <div class="checkbox-group" style="margin-bottom: 1rem; font-size: 0.825rem; display: flex; gap: 0.5rem; align-items: center;">
-          <input type="checkbox" id="terms">
-          <label for="terms" style="margin: 0; color: #64748b;">Acepto los términos de uso y la política de privacidad.</label>
-        </div>
+            <label for="registro-graduado-nombres">
+              Nombres
+            </label>
 
-        <button type="submit" class="btn-primary" routerLink="/dashboard">Crear cuenta</button>
+            <input
+              id="registro-graduado-nombres"
+              name="nombres"
+              type="text"
+              placeholder="Ej. María Fernanda"
+              class="input-control"
+              autocomplete="given-name"
+              [(ngModel)]="nombres"
+              #nombresControl="ngModel"
+              minlength="2"
+              maxlength="100"
+              required
+            >
 
-        <p class="switch-auth">¿Ya tienes una cuenta? <a routerLink="/login">Inicia sesión</a></p>
-      </form>
+            @if (nombresControl.invalid && nombresControl.touched) {
+              <small class="field-error">
+                Ingresa tus nombres (mínimo 2 caracteres).
+              </small>
+            }
+
+          </div>
+
+          <!-- APELLIDOS -->
+          <div class="input-group">
+
+            <label for="registro-graduado-apellidos">
+              Apellidos
+            </label>
+
+            <input
+              id="registro-graduado-apellidos"
+              name="apellidos"
+              type="text"
+              placeholder="Ej. López Martínez"
+              class="input-control"
+              autocomplete="family-name"
+              [(ngModel)]="apellidos"
+              #apellidosControl="ngModel"
+              minlength="2"
+              maxlength="100"
+              required
+            >
+
+            @if (apellidosControl.invalid && apellidosControl.touched) {
+              <small class="field-error">
+                Ingresa tus apellidos (mínimo 2 caracteres).
+              </small>
+            }
+
+          </div>
+
+          <!-- CORREO ELECTRÓNICO -->
+          <div class="input-group">
+
+            <label for="registro-graduado-correo">
+              Correo electrónico
+            </label>
+
+            <input
+              id="registro-graduado-correo"
+              name="correo"
+              type="email"
+              placeholder="correo@ejemplo.com"
+              class="input-control"
+              autocomplete="email"
+              [(ngModel)]="correo"
+              #correoControl="ngModel"
+              maxlength="150"
+              email
+              required
+            >
+
+            @if (correoControl.invalid && correoControl.touched) {
+              <small class="field-error">
+                Ingresa un correo electrónico válido.
+              </small>
+            }
+
+          </div>
+
+          <!-- VERIFICACION DEL CORREO -->
+          <div class="input-group">
+
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="enviandoCodigo || cargando"
+              (click)="solicitarCodigo()"
+            >
+              {{ enviandoCodigo ? 'Enviando...' : 'Enviar código al correo' }}
+            </button>
+
+            @if (mensajeCorreo) {
+              <p role="status">{{ mensajeCorreo }}</p>
+            }
+
+            @if (errorCorreo) {
+              <small class="field-error" role="alert">
+                {{ errorCorreo }}
+              </small>
+            }
+
+            <label for="codigoCorreo">
+              Código de verificación
+            </label>
+
+            <input
+              id="codigoCorreo"
+              name="codigoCorreo"
+              type="text"
+              class="input-control"
+              placeholder="Código recibido por correo"
+              autocomplete="one-time-code"
+              [(ngModel)]="codigoCorreo"
+              minlength="32"
+              maxlength="32"
+              required
+            >
+
+          </div>
+
+          <!-- CONTRASEÑA -->
+          <div class="input-group">
+
+            <label for="registro-graduado-contrasena">
+              Contraseña
+            </label>
+
+            <input
+              id="registro-graduado-contrasena"
+              name="contrasena"
+              type="password"
+              placeholder="Mínimo 8 caracteres"
+              class="input-control"
+              autocomplete="new-password"
+              [(ngModel)]="contrasena"
+              #contrasenaControl="ngModel"
+              minlength="8"
+              maxlength="100"
+              required
+            >
+
+            @if (contrasenaControl.invalid && contrasenaControl.touched) {
+              <small class="field-error">
+                La contraseña debe tener al menos 8 caracteres.
+              </small>
+            }
+
+          </div>
+
+          <!-- TELÉFONO -->
+          <div class="input-group">
+
+            <label for="registro-graduado-telefono">
+              Teléfono
+            </label>
+
+            <input
+              id="registro-graduado-telefono"
+              name="telefono"
+              type="tel"
+              placeholder="Ej. +503 7777-1234"
+              class="input-control"
+              autocomplete="tel"
+              [(ngModel)]="telefono"
+              #telefonoControl="ngModel"
+              maxlength="22"
+              required
+            >
+
+            @if (telefonoControl.invalid && telefonoControl.touched) {
+              <small class="field-error">
+                Ingresa tu número de teléfono.
+              </small>
+            }
+
+          </div>
+
+          <!-- AÑO DE GRADUACIÓN -->
+          <div class="input-group">
+
+            <label for="registro-graduado-anio">
+              Año de graduación (o egreso)
+            </label>
+
+            <input
+              id="registro-graduado-anio"
+              name="anioGraduacion"
+              type="number"
+              placeholder="Ej. 2024"
+              class="input-control"
+              [(ngModel)]="anioGraduacion"
+              #anioControl="ngModel"
+              min="1950"
+              [max]="anioActual"
+              required
+            >
+
+            @if (anioControl.invalid && anioControl.touched) {
+              <small class="field-error">
+                Ingresa un año válido (entre 1950 y {{ anioActual }}).
+              </small>
+            }
+
+          </div>
+
+          <!-- ESTADO ACADÉMICO -->
+          <div class="input-group">
+
+            <label for="registro-graduado-estado-academico">
+              Estado académico
+            </label>
+
+            <select
+              id="registro-graduado-estado-academico"
+              name="estadoAcademico"
+              class="input-control"
+              [(ngModel)]="estadoAcademico"
+              #estadoAcademicoControl="ngModel"
+              required
+            >
+              @for (estado of estadosAcademicos; track estado) {
+                <option [value]="estado">{{ estado }}</option>
+              }
+            </select>
+
+          </div>
+
+          <!-- ESTADO LABORAL -->
+          <div class="input-group">
+
+            <label for="registro-graduado-estado-laboral">
+              Estado laboral actual
+            </label>
+
+            <select
+              id="registro-graduado-estado-laboral"
+              name="estadoLaboral"
+              class="input-control"
+              [(ngModel)]="estadoLaboral"
+              #estadoLaboralControl="ngModel"
+              required
+            >
+              @for (estado of estadosLaborales; track estado) {
+                <option [value]="estado">{{ estado }}</option>
+              }
+            </select>
+
+          </div>
+
+          <!-- ÁREA DE TRABAJO -->
+          <div class="input-group">
+
+            <label for="registro-graduado-area">
+              Área de trabajo o especialidad
+            </label>
+
+            <input
+              id="registro-graduado-area"
+              name="areaTrabajo"
+              type="text"
+              placeholder="Ej. Desarrollo de Software"
+              class="input-control"
+              [(ngModel)]="areaTrabajo"
+              #areaControl="ngModel"
+              minlength="2"
+              maxlength="100"
+              required
+            >
+
+            @if (areaControl.invalid && areaControl.touched) {
+              <small class="field-error">
+                Indica tu área de trabajo o especialidad.
+              </small>
+            }
+
+          </div>
+
+          <!-- UBICACIÓN -->
+          <div class="input-group">
+
+            <label for="registro-graduado-ubicacion">
+              Ubicación
+            </label>
+
+            <input
+              id="registro-graduado-ubicacion"
+              name="ubicacion"
+              type="text"
+              placeholder="Ej. San Salvador"
+              class="input-control"
+              [(ngModel)]="ubicacion"
+              #ubicacionControl="ngModel"
+              minlength="2"
+              maxlength="100"
+              required
+            >
+
+            @if (ubicacionControl.invalid && ubicacionControl.touched) {
+              <small class="field-error">
+                Ingresa tu ciudad o departamento.
+              </small>
+            }
+
+          </div>
+
+          <!-- PORTAFOLIO / ENLACE PROFESIONAL (OPCIONAL) -->
+          <div class="input-group">
+
+            <label for="registro-graduado-portafolio">
+              Enlace de portafolio o LinkedIn (opcional)
+            </label>
+
+            <input
+              id="registro-graduado-portafolio"
+              name="portafolioEnlace"
+              type="url"
+              placeholder="https://github.com/usuario"
+              class="input-control"
+              [(ngModel)]="portafolioEnlace"
+              #portafolioControl="ngModel"
+              maxlength="200"
+            >
+
+            <small class="field-help">
+              Incluye https:// al inicio si deseas compartir un enlace.
+            </small>
+
+            @if (portafolioControl.invalid && portafolioControl.touched) {
+              <small class="field-error">
+                Ingresa una URL válida (debe comenzar con http:// o https://).
+              </small>
+            }
+
+          </div>
+
+          <!-- CONSENTIMIENTO -->
+          <div class="checkbox-group">
+
+            <input
+              type="checkbox"
+              id="terms"
+              name="consentimiento"
+              [(ngModel)]="consentimiento"
+              #consentimientoControl="ngModel"
+              required
+            >
+
+            <label for="terms">
+              Acepto los términos de uso, la política de privacidad y el tratamiento de mis datos institucionales.
+            </label>
+
+          </div>
+
+          @if (consentimientoControl.invalid && consentimientoControl.touched) {
+            <small class="field-error terms-error">
+              Debes aceptar el consentimiento para continuar.
+            </small>
+          }
+
+          <div class="checkbox-group">
+
+            <input
+              id="declaracionVeracidad"
+              name="declaracionVeracidad"
+              type="checkbox"
+              [(ngModel)]="declaracionVeracidad"
+              required
+            >
+
+            <label for="declaracionVeracidad">
+              Declaro que la información proporcionada es verdadera.
+            </label>
+
+          </div>
+
+          <!-- MENSAJE GENERAL DE ERROR -->
+          @if (errorGeneral) {
+            <p class="form-error" role="alert">
+              {{ errorGeneral }}
+            </p>
+          }
+
+          <!-- BOTÓN DE REGISTRO -->
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="cargando"
+          >
+            {{ cargando ? 'Registrando cuenta...' : 'Crear cuenta de graduado' }}
+          </button>
+
+          <!-- ENLACE DE INICIO DE SESIÓN -->
+          <p class="switch-auth">
+
+            ¿Ya tienes una cuenta?
+
+            <a routerLink="/login">
+              Inicia sesión
+            </a>
+
+          </p>
+
+        </form>
+
+      } @else {
+
+        <!-- PANTALLA DE CONFIRMACIÓN -->
+        <section
+          class="registration-confirmation"
+          aria-labelledby="confirmacion-registro-graduado"
+        >
+
+          <div
+            class="confirmation-icon"
+            aria-hidden="true"
+          >
+            ✓
+          </div>
+
+          <span class="confirmation-label">
+            REGISTRO COMPLETADO
+          </span>
+
+          <h2 id="confirmacion-registro-graduado">
+            Cuenta creada con éxito
+          </h2>
+
+          <p class="confirmation-description">
+            Tus datos han sido registrados en el sistema del Portal de Graduados.
+          </p>
+
+          <!-- RESUMEN DEL REGISTRO -->
+          <div class="confirmation-details">
+
+            <div class="confirmation-detail">
+              <span>Nombre completo</span>
+              <strong>
+                {{ graduadoRegistrado?.nombres }} {{ graduadoRegistrado?.apellidos }}
+              </strong>
+            </div>
+
+            <div class="confirmation-detail">
+              <span>Correo electrónico</span>
+              <strong>
+                {{ graduadoRegistrado?.correo }}
+              </strong>
+            </div>
+
+            <div class="confirmation-detail">
+              <span>Estado académico</span>
+              <strong>
+                {{ graduadoRegistrado?.estadoAcademico }} ({{ graduadoRegistrado?.anioGraduacion }})
+              </strong>
+            </div>
+
+            <div class="confirmation-detail">
+              <span>Estado de cuenta</span>
+              <strong>
+                {{ graduadoRegistrado?.verificado ? 'Verificada' : 'Pendiente de verificación' }}
+              </strong>
+            </div>
+
+          </div>
+
+          <!-- AVISO SOBRE LA VERIFICACIÓN DEL ADMINISTRADOR -->
+          <div class="confirmation-warning">
+
+            <span aria-hidden="true">
+              ℹ️
+            </span>
+
+            <p>
+              <strong>
+                Tu cuenta está pendiente de verificación.
+              </strong>
+              El administrador de la Escuela revisará tus datos institucionales antes de habilitar todas las funciones del portal. Ya puedes iniciar sesión con tu correo y contraseña.
+            </p>
+
+          </div>
+
+          <!-- IR A INICIAR SESIÓN -->
+          <a
+            routerLink="/login"
+            class="btn-primary"
+          >
+            Ir a iniciar sesión
+          </a>
+
+          <!-- VOLVER AL INICIO -->
+          <a
+            routerLink="/"
+            class="confirmation-home-link"
+          >
+            &larr; Regresar al inicio
+          </a>
+
+        </section>
+
+      }
+
     </div>
+
   </div>
+
 </div>

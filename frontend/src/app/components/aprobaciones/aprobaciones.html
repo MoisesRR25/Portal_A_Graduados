@@ -1,143 +1,1148 @@
 <div class="portal-shell">
-  <aside class="sidebar">
+
+  <!-- MENÚ LATERAL DEL ADMINISTRADOR -->
+  <aside
+    id="menu-lateral-admin"
+    class="sidebar"
+    [class.mobile-open]="menuAbierto"
+  >
+
     <div class="sidebar-brand">
-      <img src="/ues.png" alt="Logo UES" class="brand-logo" />
+      <img
+        src="/ues.png"
+        alt="Logo UES"
+        class="brand-logo"
+      />
+
       <div class="brand-text">
-        <span class="brand-title">Portal de Graduados</span>
-        <span class="brand-sub">Ingeniería de Sistemas Informáticos</span>
+        <span class="brand-title">
+          Portal de Graduados
+        </span>
+
+        <span class="brand-sub">
+          Ingeniería de Sistemas Informáticos
+        </span>
       </div>
     </div>
 
+    <!-- CERRAR MENÚ EN TELÉFONOS -->
+    <button
+      type="button"
+      class="sidebar-close-button"
+      aria-label="Cerrar menú"
+      (click)="cerrarMenu()"
+    >
+      ✕
+    </button>
+
+    <!-- NAVEGACIÓN -->
     <div class="sidebar-section">
-      <p class="sidebar-label">MENÚ PRINCIPAL</p>
+
+      <p class="sidebar-label">
+        MENÚ PRINCIPAL
+      </p>
+
       <nav class="sidebar-nav">
-        <a routerLink="/panel-general" class="nav-item">
+
+        <a
+          routerLink="/panel-general"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">📊</span>
           <span>Panel general</span>
         </a>
-        <a routerLink="/aprobaciones" class="nav-item is-active">
+
+        <a
+          routerLink="/aprobaciones"
+          class="nav-item is-active"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">✓</span>
           <span>Aprobaciones</span>
-          <span class="nav-badge">5</span>
+
+          @if (totalPendientes > 0) {
+            <span class="nav-badge">
+              {{ totalPendientes }}
+            </span>
+          }
         </a>
-        <a routerLink="/carga-masiva" class="nav-item">
+
+        <a
+          routerLink="/carga-masiva"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">⬆</span>
           <span>Carga masiva</span>
         </a>
+
       </nav>
     </div>
 
+    <!-- PIE DEL MENÚ -->
     <div class="sidebar-footer">
-      <a href="javascript:void(0)" class="footer-link">
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="abrirSeguridad()"
+      >
         <span>🔒</span>
         <span>Acceso y seguridad</span>
-      </a>
-      <a routerLink="/login" class="footer-link">
+      </button>
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
+      >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
-        <img src="/ues.png" alt="UES" class="institution-logo" />
+
+        <img
+          src="/ues.png"
+          alt="UES"
+          class="institution-logo"
+        />
+
         <div class="institution-info">
           <strong>UES</strong>
           <span>Universidad de El Salvador</span>
           <span>Facultad de Ingeniería</span>
         </div>
+
       </div>
     </div>
   </aside>
 
+  <!-- FONDO OSCURO DEL MENÚ MÓVIL -->
+  <button
+    type="button"
+    class="mobile-backdrop"
+    [class.visible]="menuAbierto"
+    (click)="cerrarMenu()"
+    tabindex="-1"
+    aria-label="Cerrar menú de navegación"
+  ></button>
+
+  <!-- ÁREA PRINCIPAL -->
   <div class="main-area">
+
+    <!-- BARRA SUPERIOR -->
     <header class="topbar">
+
+      <button
+        type="button"
+        class="mobile-menu-button"
+        (click)="alternarMenu()"
+        [attr.aria-expanded]="menuAbierto"
+        [attr.aria-label]="
+          menuAbierto ? 'Cerrar menú' : 'Abrir menú'
+        "
+        aria-controls="menu-lateral-admin"
+      >
+        ☰
+      </button>
+
       <div class="topbar-actions">
-        <button type="button" class="icon-btn" aria-label="Notificaciones">
-          <span>🔔</span>
-          <span class="notif-dot"></span>
-        </button>
-        <div class="admin-chip">
-          <span class="admin-avatar">AR</span>
-          <div class="admin-meta">
-            <span class="admin-name">Ana Rodríguez</span>
-            <span class="admin-role">Administradora</span>
-          </div>
+
+        <!-- NOTIFICACIONES -->
+        <div class="notification-wrapper">
+
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
+            [attr.aria-expanded]="notificacionesAbiertas"
+            (click)="alternarNotificaciones()"
+          >
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
+          </button>
+
+          @if (notificacionesAbiertas) {
+
+            <div
+              class="notifications-panel"
+              role="region"
+              aria-label="Notificaciones"
+            >
+
+              <div class="notifications-header">
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
+
+                <button
+                  type="button"
+                  class="notifications-close"
+                  aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
+                >
+                  ✕
+                </button>
+
+              </div>
+
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
+
+              @if (bandeja.cargando()) {
+
+                <p>Cargando notificaciones...</p>
+
+              } @else {
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
+                  >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
+                    <div>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
+                      <p>{{ noti.mensaje }}</p>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
+                    </div>
+
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
+              }
+
+            </div>
+
+          }
+
         </div>
+
+        <!-- ADMINISTRADORA -->
+        <div class="admin-chip">
+
+          <span class="admin-avatar">
+            {{ inicialesAdmin }}
+          </span>
+
+          <div class="admin-meta">
+            <span class="admin-name">
+              {{ nombreAdminVisible }}
+            </span>
+            <span class="admin-role">
+              Administradora
+            </span>
+          </div>
+
+        </div>
+
       </div>
+
     </header>
 
+    <!-- CONTENIDO PRINCIPAL -->
     <main class="content-container">
+
+      <!-- ENCABEZADO -->
       <div class="page-header">
-        <span class="eyebrow">CONTROL DE CALIDAD</span>
+
+        <span class="eyebrow">
+          CONTROL DE CALIDAD
+        </span>
+
         <h1>Aprobaciones</h1>
-        <p class="page-subtitle">Verifica empresas y oportunidades antes de su publicación.</p>
+
+        <p class="page-subtitle">
+          Verifica empresas, ofertas, graduados y reportes pendientes.
+        </p>
+
       </div>
 
-      <div class="tabs-bar">
-        <button type="button" class="tab-btn is-active">
+      @if (errorGeneral) {
+
+        <div
+          class="demo-notice"
+          role="alert"
+        >
+          <span aria-hidden="true">⚠️</span>
+          <p>{{ errorGeneral }}</p>
+        </div>
+
+      }
+
+      <!-- MENSAJE DESPUÉS DE APROBAR O RECHAZAR -->
+      @if (mensajeResultado) {
+
+        <div
+          class="result-notice"
+          role="status"
+        >
+
+          <span aria-hidden="true">✓</span>
+
+          <p>
+            {{ mensajeResultado }}
+          </p>
+
+          <button
+            type="button"
+            aria-label="Cerrar mensaje"
+            (click)="cerrarMensajeResultado()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+      }
+
+      <!-- PESTAÑAS -->
+      <div
+        class="tabs-bar"
+        aria-label="Filtrar aprobaciones por estado"
+      >
+
+        <button
+          type="button"
+          class="tab-btn"
+          [class.is-active]="pestanaActual === 'Pendiente'"
+          [attr.aria-pressed]="pestanaActual === 'Pendiente'"
+          (click)="seleccionarPestana('Pendiente')"
+        >
           <span>Pendientes</span>
-          <span class="tab-count">5</span>
+
+          <span class="tab-count">
+            {{ totalPendientes }}
+          </span>
         </button>
-        <button type="button" class="tab-btn">Aprobadas</button>
-        <button type="button" class="tab-btn">Rechazadas</button>
+
+        <button
+          type="button"
+          class="tab-btn"
+          [class.is-active]="pestanaActual === 'Aprobada'"
+          [attr.aria-pressed]="pestanaActual === 'Aprobada'"
+          (click)="seleccionarPestana('Aprobada')"
+        >
+          <span>Aprobadas</span>
+
+          <span class="tab-count">
+            {{ totalAprobadas }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn"
+          [class.is-active]="pestanaActual === 'Rechazada'"
+          [attr.aria-pressed]="pestanaActual === 'Rechazada'"
+          (click)="seleccionarPestana('Rechazada')"
+        >
+          <span>Rechazadas</span>
+
+          <span class="tab-count">
+            {{ totalRechazadas }}
+          </span>
+        </button>
+
       </div>
 
-      <section class="approvals-list">
-        <article class="approval-card">
-          <span class="type-icon icon-blue">🏢</span>
-          <div class="approval-info">
-            <span class="type-pill">Empresa</span>
-            <h2>Data Solutions SV</h2>
-            <p>NIT 0614-120824-101-8 · Solicitado el 17 jun. 2025</p>
-          </div>
-          <div class="approval-actions">
-            <button type="button" class="btn-review">👁 Revisar</button>
-            <button type="button" class="btn-reject">Rechazar</button>
-            <button type="button" class="btn-approve">✓ Aprobar</button>
-          </div>
-        </article>
+      @if (cargando || (pestanaActual !== 'Pendiente' && cargandoHistorial)) {
 
-        <article class="approval-card">
-          <span class="type-icon icon-blue">🏢</span>
-          <div class="approval-info">
-            <span class="type-pill">Empresa</span>
-            <h2>Grupo Tecnológico Cuscatlán</h2>
-            <p>NIT 0614-090421-103-2 · Solicitado el 16 jun. 2025</p>
-          </div>
-          <div class="approval-actions">
-            <button type="button" class="btn-review">👁 Revisar</button>
-            <button type="button" class="btn-reject">Rechazar</button>
-            <button type="button" class="btn-approve">✓ Aprobar</button>
-          </div>
-        </article>
+        <p class="page-subtitle">Cargando solicitudes...</p>
 
-        <article class="approval-card">
-          <span class="type-icon icon-pink">💼</span>
-          <div class="approval-info">
-            <span class="type-pill">Oferta</span>
-            <h2>Desarrollador Java Junior</h2>
-            <p>TechLab El Salvador · Solicitado el 18 jun. 2025</p>
-          </div>
-          <div class="approval-actions">
-            <button type="button" class="btn-review">👁 Revisar</button>
-            <button type="button" class="btn-reject">Rechazar</button>
-            <button type="button" class="btn-approve">✓ Aprobar</button>
-          </div>
-        </article>
+      } @else {
 
-        <article class="approval-card">
-          <span class="type-icon icon-pink">💼</span>
-          <div class="approval-info">
-            <span class="type-pill">Oferta</span>
-            <h2>Analista de ciberseguridad</h2>
-            <p>Banco Azul · Solicitado el 17 jun. 2025</p>
+        @if (pestanaActual !== 'Pendiente' && errorHistorial) {
+          <p class="rejection-note" role="alert">
+            {{ errorHistorial }}
+          </p>
+          <button
+            type="button"
+            class="btn-review"
+            (click)="cargarHistorial(1)"
+          >
+            Reintentar
+          </button>
+        }
+
+        <!-- LISTADO DE SOLICITUDES -->
+        <section class="approvals-list">
+
+          @for (
+            solicitud of solicitudesVisibles;
+            track solicitud.clave
+          ) {
+
+            <article class="approval-card">
+
+              <span
+                class="type-icon"
+                [class.icon-blue]="
+                  solicitud.tipo === 'Empresa' || solicitud.tipo === 'Graduado'
+                "
+                [class.icon-pink]="
+                  solicitud.tipo === 'Oferta' || solicitud.tipo === 'Reporte'
+                "
+              >
+                @if (solicitud.tipo === 'Empresa') {
+                  🏢
+                } @else if (solicitud.tipo === 'Oferta') {
+                  💼
+                } @else if (solicitud.tipo === 'Graduado') {
+                  🎓
+                } @else {
+                  🚩
+                }
+              </span>
+
+              <div class="approval-info">
+
+                <div class="approval-labels">
+
+                  <span class="type-pill">
+                    {{ solicitud.tipo }}
+                  </span>
+
+                  @if (solicitud.estado === 'Aprobada') {
+
+                    <span class="status-pill status-approved">
+                      Aprobada
+                    </span>
+
+                  } @else if (
+                    solicitud.estado === 'Rechazada'
+                  ) {
+
+                    <span class="status-pill status-rejected">
+                      Rechazada
+                    </span>
+
+                  }
+
+                </div>
+
+                <h2>
+                  {{ solicitud.titulo }}
+                </h2>
+
+                <p>
+                  {{ solicitud.dato }}
+                  ·
+                  {{ solicitud.fecha }}
+                </p>
+
+                @if (solicitud.administrador) {
+                  <p>
+                    Responsable: {{ solicitud.administrador }}
+                  </p>
+                }
+
+                @if (
+                  solicitud.estado === 'Rechazada' &&
+                  solicitud.motivoRechazo
+                ) {
+
+                  <p class="rejection-note">
+                    Motivo: {{ solicitud.motivoRechazo }}
+                  </p>
+
+                }
+
+              </div>
+
+              <div class="approval-actions">
+
+                <button
+                  type="button"
+                  class="btn-review"
+                  (click)="revisarSolicitud(solicitud)"
+                >
+                  👁 Revisar
+                </button>
+
+                @if (
+                  solicitud.estado === 'Pendiente'
+                ) {
+
+                  <button
+                    type="button"
+                    class="btn-reject"
+                    [disabled]="enviandoAccion"
+                    (click)="
+                      solicitarAccion(solicitud, 'Rechazar')
+                    "
+                  >
+                    {{ solicitud.tipo === 'Reporte' ? 'Aceptar reporte' : 'Rechazar' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn-approve"
+                    [disabled]="enviandoAccion"
+                    (click)="
+                      solicitarAccion(solicitud, 'Aprobar')
+                    "
+                  >
+                    {{ solicitud.requiereActivacion
+  ? 'Generar activación'
+  : solicitud.tipo === 'Reporte' ? 'Descartar reporte' : '✓ Aprobar' }}
+                  </button>
+
+                }
+
+              </div>
+
+            </article>
+
+          } @empty {
+
+            <div class="empty-approvals">
+
+              <span aria-hidden="true">
+                📋
+              </span>
+
+              @if (pestanaActual === 'Pendiente') {
+
+                <h2>
+                  No hay solicitudes pendientes
+                </h2>
+
+                <p>
+                  No existen registros pendientes de revisión en este momento.
+                </p>
+
+              } @else if (
+                pestanaActual === 'Aprobada'
+              ) {
+
+                <h2>
+                  Todavía no hay solicitudes aprobadas
+                </h2>
+
+                <p>
+                  Las decisiones aprobadas se conservan en el historial del portal.
+                </p>
+
+              } @else {
+
+                <h2>
+                  Todavía no hay solicitudes rechazadas
+                </h2>
+
+                <p>
+                  Las decisiones rechazadas se conservan junto con su motivo.
+                </p>
+
+              }
+
+            </div>
+
+          }
+
+        </section>
+
+        @if (
+          pestanaActual !== 'Pendiente' &&
+          !errorHistorial &&
+          paginasHistorial > 1
+        ) {
+          <div class="tabs-bar">
+
+            <button
+              type="button"
+              class="btn-review"
+              [disabled]="paginaHistorial <= 1"
+              (click)="irPaginaHistorial(paginaHistorial - 1)"
+            >
+              Anterior
+            </button>
+
+            <span>
+              Página {{ paginaHistorial }} de {{ paginasHistorial }}
+            </span>
+
+            <button
+              type="button"
+              class="btn-review"
+              [disabled]="paginaHistorial >= paginasHistorial"
+              (click)="irPaginaHistorial(paginaHistorial + 1)"
+            >
+              Siguiente
+            </button>
+
           </div>
-          <div class="approval-actions">
-            <button type="button" class="btn-review">👁 Revisar</button>
-            <button type="button" class="btn-reject">Rechazar</button>
-            <button type="button" class="btn-approve">✓ Aprobar</button>
-          </div>
-        </article>
-      </section>
+        }
+
+      }
+
     </main>
   </div>
+
+  <!-- VENTANA PARA REVISAR SOLICITUD -->
+  @if (solicitudDetalle; as solicitud) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarRevision()"
+    >
+
+      <section
+        class="review-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-revision"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <div>
+
+            <span class="eyebrow">
+              REVISIÓN DE SOLICITUD
+            </span>
+
+            <h2 id="titulo-revision">
+              Detalle de {{ solicitud.tipo.toLowerCase() }}
+            </h2>
+
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar revisión"
+            (click)="cerrarRevision()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <div class="review-summary">
+
+          <span
+            class="type-icon"
+            [class.icon-blue]="
+              solicitud.tipo === 'Empresa' || solicitud.tipo === 'Graduado'
+            "
+            [class.icon-pink]="
+              solicitud.tipo === 'Oferta' || solicitud.tipo === 'Reporte'
+            "
+          >
+            @if (solicitud.tipo === 'Empresa') {
+              🏢
+            } @else if (solicitud.tipo === 'Oferta') {
+              💼
+            } @else if (solicitud.tipo === 'Graduado') {
+              🎓
+            } @else {
+              🚩
+            }
+          </span>
+
+          <div>
+            <h3>{{ solicitud.titulo }}</h3>
+            <p>{{ solicitud.tipo }}</p>
+          </div>
+
+        </div>
+
+        <div class="review-details">
+
+          <div>
+            <span>Tipo de solicitud</span>
+            <strong>
+              {{ solicitud.tipo }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Estado actual</span>
+            <strong>
+              {{ solicitud.estado }}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              {{ solicitud.tipo === 'Graduado' ? 'Correo / Carnet' : 'Referencia' }}
+            </span>
+            <strong>
+              {{ solicitud.dato }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Fecha</span>
+            <strong>
+              {{ solicitud.fecha }}
+            </strong>
+          </div>
+
+        </div>
+
+        @if (
+          solicitud.estado === 'Rechazada' &&
+          solicitud.motivoRechazo
+        ) {
+
+          <div class="rejection-detail">
+
+            <strong>
+              Motivo del rechazo
+            </strong>
+
+            <p>
+              {{ solicitud.motivoRechazo }}
+            </p>
+
+          </div>
+
+        }
+
+        <div class="modal-actions">
+
+          @if (
+            solicitud.estado === 'Pendiente'
+          ) {
+
+            <button
+              type="button"
+              class="btn-reject"
+              [disabled]="enviandoAccion"
+              (click)="
+                solicitarAccion(solicitud, 'Rechazar')
+              "
+            >
+              {{ solicitud.tipo === 'Reporte' ? 'Aceptar reporte' : 'Rechazar' }}
+            </button>
+
+            <button
+              type="button"
+              class="btn-approve"
+              [disabled]="enviandoAccion"
+              (click)="
+                solicitarAccion(solicitud, 'Aprobar')
+              "
+            >
+              {{ solicitud.requiereActivacion
+  ? 'Generar activación'
+  : solicitud.tipo === 'Reporte' ? 'Descartar reporte' : '✓ Aprobar' }}
+            </button>
+
+          }
+
+          <button
+            type="button"
+            class="btn-review"
+            (click)="cerrarRevision()"
+          >
+            Cerrar
+          </button>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  }
+
+  <!-- CONFIRMACIÓN DE APROBACIÓN O RECHAZO -->
+  @if (solicitudAccion; as solicitud) {
+
+    <div
+      class="modal-overlay"
+      (click)="cancelarAccion()"
+    >
+
+      <section
+        class="action-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-confirmacion"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <h2 id="titulo-confirmacion">
+
+            @if (accionActual === 'Aprobar') {
+              {{ solicitud.requiereActivacion
+                ? 'Activación del graduado'
+                : '✓ Confirmar aprobación' }}
+            } @else {
+              ✕ Confirmar rechazo
+            }
+
+          </h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cancelar operación"
+            (click)="cancelarAccion()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <p class="action-description">
+
+          @if (accionActual === 'Aprobar') {
+
+            {{ solicitud.requiereActivacion
+  ? 'Verifica la identidad antes de generar el código.'
+  : solicitud.tipo === 'Reporte'
+    ? '¿Confirmas descartar el reporte y volver a publicar la oferta?'
+    : '¿Confirmas aprobar esta solicitud en el servidor?' }}
+
+          } @else {
+
+            {{ solicitud.tipo === 'Reporte'
+  ? '¿Confirmas aceptar el reporte y rechazar la oferta?'
+  : '¿Confirmas rechazar esta solicitud en el servidor?' }}
+
+          }
+
+        </p>
+
+        <div class="action-target">
+
+          <span>
+            {{ solicitud.tipo }}
+          </span>
+
+          <strong>
+            {{ solicitud.titulo }}
+          </strong>
+
+        </div>
+
+        @if (solicitud.requiereActivacion &&
+             accionActual === 'Aprobar') {
+
+          @if (!codigoActivacion) {
+
+            <div class="rejection-form">
+
+              <label>
+                <input
+                  type="checkbox"
+                  name="identidadVerificada"
+                  [(ngModel)]="identidadVerificada"
+                  [disabled]="enviandoAccion"
+                />
+
+                He comprobado la identidad del graduado.
+              </label>
+
+              <p>
+                El código será válido durante 24 horas
+                y deberá entregarse de forma privada.
+              </p>
+
+            </div>
+
+          } @else {
+
+            <div class="rejection-form">
+
+              <h3>Código generado correctamente</h3>
+
+              <p>
+                Correo: {{ codigoActivacion.correo }}
+              </p>
+
+              @if (codigoActivacion.codigo) {
+
+                <p>
+                  No se realizó el envío automático.
+                  Entrega el código de forma privada.
+                </p>
+
+                <label for="codigoGenerado">
+                  Código de activación
+                </label>
+
+                <textarea
+                  id="codigoGenerado"
+                  rows="2"
+                  readonly
+                  [value]="codigoActivacion.codigo"
+                ></textarea>
+
+              } @else {
+
+                <p role="status">
+                  Código enviado correctamente
+                  al correo registrado del graduado.
+                </p>
+
+              }
+
+              <p>
+                Validez: {{ codigoActivacion.horasValidez }}
+                horas.
+              </p>
+
+              <p>
+                El perfil permanecerá pendiente hasta que
+                el graduado complete su activación.
+              </p>
+
+            </div>
+
+          }
+
+        }
+
+        @if (accionActual === 'Aprobar' && errorMotivo) {
+          <p class="field-error" role="alert">
+            {{ errorMotivo }}
+          </p>
+        }
+
+        @if (accionActual === 'Rechazar') {
+
+          <div class="rejection-form">
+
+            <label for="motivoRechazo">
+              Motivo del rechazo
+              <span aria-hidden="true">*</span>
+            </label>
+
+            <textarea
+              id="motivoRechazo"
+              name="motivoRechazo"
+              [(ngModel)]="motivoRechazo"
+              maxlength="500"
+              rows="4"
+              placeholder="Escribe por qué se rechaza esta solicitud..."
+              (ngModelChange)="errorMotivo = ''"
+            ></textarea>
+
+            <div class="textarea-footer">
+
+              <small>
+                Mínimo 10 caracteres.
+              </small>
+
+              <small>
+                {{ motivoRechazo.length }}/500
+              </small>
+
+            </div>
+
+            @if (errorMotivo) {
+
+              <p
+                class="field-error"
+                role="alert"
+              >
+                {{ errorMotivo }}
+              </p>
+
+            }
+
+          </div>
+
+        }
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="btn-review"
+            [disabled]="enviandoAccion"
+            (click)="cancelarAccion()"
+          >
+            Cancelar
+          </button>
+
+          @if (accionActual === 'Aprobar') {
+
+            <button
+              type="button"
+              class="btn-approve"
+              [disabled]="enviandoAccion || !!codigoActivacion || (solicitud.requiereActivacion && !identidadVerificada)"
+              (click)="confirmarAccion()"
+            >
+              {{ enviandoAccion
+  ? 'Guardando...'
+  : codigoActivacion
+    ? 'Código generado'
+    : solicitud.requiereActivacion
+      ? 'Generar código'
+      : '✓ Confirmar aprobación' }}
+            </button>
+
+          } @else {
+
+            <button
+              type="button"
+              class="btn-reject"
+              [disabled]="enviandoAccion"
+              (click)="confirmarAccion()"
+            >
+              {{ enviandoAccion ? 'Guardando...' : 'Confirmar rechazo' }}
+            </button>
+
+          }
+
+        </div>
+
+      </section>
+
+    </div>
+
+  }
+
+  <!-- ACCESO Y SEGURIDAD -->
+  @if (seguridadAbierta) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarSeguridad()"
+    >
+
+      <section
+        class="security-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-seguridad"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <h2 id="titulo-seguridad">
+            🔒 Acceso y seguridad
+          </h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar seguridad"
+            (click)="cerrarSeguridad()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <p class="security-description">
+          Sesión iniciada como <strong>{{ nombreAdminVisible }} · Administrador</strong>.
+        </p>
+
+        <div class="security-row">
+
+          <span>Correo de acceso</span>
+          <strong>{{ correoAdmin || 'No disponible' }}</strong>
+
+        </div>
+
+        <div class="security-row">
+
+          <span>Rol</span>
+          <strong>Administrador</strong>
+
+        </div>
+
+        <button
+          type="button"
+          class="btn-approve security-close-button"
+          (click)="cerrarSeguridad()"
+        >
+          Cerrar
+        </button>
+
+      </section>
+
+    </div>
+
+  }
+
 </div>

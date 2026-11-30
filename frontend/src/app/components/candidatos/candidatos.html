@@ -1,174 +1,1116 @@
 <div class="portal-shell">
-  <aside class="sidebar">
+
+  <!-- MENÚ LATERAL DE EMPRESA -->
+  <aside
+    id="menu-lateral-empresa"
+    class="sidebar"
+    [class.mobile-open]="menuAbierto"
+  >
+
     <div class="sidebar-brand">
-      <img src="/ues.png" alt="Logo UES" class="brand-logo" />
+
+      <img
+        src="/ues.png"
+        alt="Logo UES"
+        class="brand-logo"
+      />
+
       <div class="brand-text">
-        <span class="brand-title">Portal de Graduados</span>
-        <span class="brand-sub">Ingeniería de Sistemas Informáticos</span>
+
+        <span class="brand-title">
+          Portal de Graduados
+        </span>
+
+        <span class="brand-sub">
+          Ingeniería de Sistemas Informáticos
+        </span>
+
       </div>
+
     </div>
 
+    <!-- CERRAR MENÚ MÓVIL -->
+    <button
+      type="button"
+      class="sidebar-close-button"
+      aria-label="Cerrar menú"
+      (click)="cerrarMenu()"
+    >
+      ✕
+    </button>
+
     <div class="sidebar-section">
-      <p class="sidebar-label">MENÚ PRINCIPAL</p>
+
+      <p class="sidebar-label">
+        MENÚ PRINCIPAL
+      </p>
+
       <nav class="sidebar-nav">
-        <a routerLink="/mis-ofertas-empresa" class="nav-item">
+
+        <a
+          routerLink="/mis-ofertas-empresa"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">💼</span>
           <span>Mis ofertas</span>
         </a>
-        <a routerLink="/publicar-oferta" class="nav-item">
+
+        <a
+          routerLink="/publicar-oferta"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">＋</span>
           <span>Publicar oferta</span>
         </a>
-        <a routerLink="/candidatos" class="nav-item is-active">
+
+        <a
+          routerLink="/candidatos"
+          class="nav-item is-active"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">👥</span>
           <span>Candidatos</span>
         </a>
-        <a href="javascript:void(0)" class="nav-item">
+
+        <a
+          routerLink="/buscar-perfiles"
+          class="nav-item"
+          (click)="cerrarMenu()"
+        >
           <span class="nav-icon">🔍</span>
           <span>Buscar perfiles</span>
         </a>
+
       </nav>
+
     </div>
 
+    <!-- PIE DEL MENÚ -->
     <div class="sidebar-footer">
-      <a href="javascript:void(0)" class="footer-link">
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="abrirSeguridad()"
+      >
         <span>🔒</span>
         <span>Acceso y seguridad</span>
-      </a>
-      <a routerLink="/login-empresa" class="footer-link">
+      </button>
+
+      <button
+        type="button"
+        class="footer-link footer-button"
+        (click)="cerrarSesion()"
+      >
         <span>↪</span>
         <span>Cerrar sesión</span>
-      </a>
+      </button>
 
       <div class="institution-badge">
-        <img src="/ues.png" alt="UES" class="institution-logo" />
+
+        <img
+          src="/ues.png"
+          alt="UES"
+          class="institution-logo"
+        />
+
         <div class="institution-info">
+
           <strong>UES</strong>
+
           <span>Universidad de El Salvador</span>
+
           <span>Facultad de Ingeniería</span>
+
         </div>
+
       </div>
+
     </div>
+
   </aside>
 
+  <!-- FONDO OSCURO PARA CERRAR MENÚ -->
+  <button
+    type="button"
+    class="mobile-backdrop"
+    [class.visible]="menuAbierto"
+    (click)="cerrarMenu()"
+    tabindex="-1"
+    aria-label="Cerrar menú de navegación"
+  ></button>
+
   <div class="main-area">
+
+    <!-- BARRA SUPERIOR -->
     <header class="topbar">
+
+      <button
+        type="button"
+        class="mobile-menu-button"
+        (click)="alternarMenu()"
+        [attr.aria-expanded]="menuAbierto"
+        [attr.aria-label]="
+          menuAbierto ? 'Cerrar menú' : 'Abrir menú'
+        "
+        aria-controls="menu-lateral-empresa"
+      >
+        ☰
+      </button>
+
       <div class="topbar-actions">
-        <button type="button" class="icon-btn" aria-label="Notificaciones">
-          <span>🔔</span>
-          <span class="notif-dot"></span>
-        </button>
-        <div class="company-chip">
-          <span class="company-avatar">SV</span>
-          <div class="company-meta">
-            <span class="company-name">Soluciones SV</span>
-            <span class="company-role">Empresa</span>
-          </div>
+
+        <!-- NOTIFICACIONES -->
+        <div class="notification-wrapper">
+
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
+            [attr.aria-expanded]="notificacionesAbiertas"
+            (click)="alternarNotificaciones()"
+          >
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
+          </button>
+
+          @if (notificacionesAbiertas) {
+
+            <div
+              class="notifications-panel"
+              role="region"
+              aria-label="Notificaciones"
+            >
+
+              <div class="notifications-header">
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
+
+                <button
+                  type="button"
+                  class="notifications-close"
+                  aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
+                >
+                  ✕
+                </button>
+
+              </div>
+
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
+
+              @if (bandeja.cargando()) {
+
+                <p>Cargando notificaciones...</p>
+
+              } @else {
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
+                  >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
+                    <div>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
+                      <p>{{ noti.mensaje }}</p>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
+                    </div>
+
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
+              }
+
+            </div>
+
+          }
+
         </div>
+
+        <!-- EMPRESA -->
+        <div class="company-chip">
+
+          <span class="company-avatar">
+            {{ inicialesEmpresa }}
+          </span>
+
+          <div class="company-meta">
+
+            <span class="company-name">
+              {{ nombreEmpresaVisible }}
+            </span>
+
+            <span class="company-role">
+              Empresa
+            </span>
+
+          </div>
+
+        </div>
+
       </div>
+
     </header>
 
+    <!-- CONTENIDO PRINCIPAL -->
     <main class="content-container">
+
       <div class="page-header">
-        <span class="eyebrow">PROCESOS ACTIVOS</span>
+
+        <span class="eyebrow">
+          PROCESOS ACTIVOS
+        </span>
+
         <h1>Candidatos</h1>
-        <p class="page-subtitle">Revisa y gestiona los perfiles que se postularon a tus ofertas.</p>
+
+        <p class="page-subtitle">
+
+          Revisa y gestiona los perfiles
+          que se postularon a tus ofertas.
+
+        </p>
+
       </div>
 
-      <form class="search-bar" (submit)="$event.preventDefault()">
-        <span class="search-icon">🔍</span>
+      @if (errorGeneral) {
+
+        <div
+          class="demo-notice"
+          role="alert"
+        >
+
+          <span aria-hidden="true">
+            ⚠️
+          </span>
+
+          <p>{{ errorGeneral }}</p>
+
+        </div>
+
+      }
+
+      <!-- BUSCADOR -->
+      <form
+        class="search-bar"
+        (ngSubmit)="buscarCandidatos()"
+      >
+
+        <span class="search-icon">
+          🔍
+        </span>
+
         <input
           type="text"
-          placeholder="Buscar por nombre, habilidad o perfil..."
+          name="textoBusqueda"
+          [(ngModel)]="textoBusqueda"
+          placeholder="Buscar por nombre, habilidad u oferta..."
+          aria-label="Buscar candidatos"
         />
-        <button type="submit" class="btn-primary">Buscar</button>
+
+        <button
+          type="submit"
+          class="btn-primary"
+        >
+          Buscar
+        </button>
+
       </form>
 
-      <section class="candidates-grid">
-        <article class="candidate-card">
-          <div class="card-top">
-            <span class="avatar-circle avatar-pink">MM</span>
-            <span class="match-badge">92% compatible</span>
-          </div>
-          <div class="candidate-info">
-            <h2>María Fernanda Mejía</h2>
-            <p class="candidate-role">Desarrolladora Full Stack</p>
-            <p class="candidate-career">Ingeniería de Sistemas Informáticos · 2022</p>
-          </div>
-          <div class="skills-row">
-            <span class="skill-pill">React</span>
-            <span class="skill-pill">Node.js</span>
-            <span class="skill-pill">PostgreSQL</span>
-          </div>
-          <div class="card-actions">
-            <button type="button" class="btn-outline">👁 Ver perfil</button>
-            <button type="button" class="btn-icon-square" aria-label="Enviar mensaje">✉</button>
-          </div>
-        </article>
+      <!-- FILTROS Y RESULTADOS -->
+      <div class="filter-row">
 
-        <article class="candidate-card">
-          <div class="card-top">
-            <span class="avatar-circle avatar-blue">JL</span>
-            <span class="match-badge">88% compatible</span>
-          </div>
-          <div class="candidate-info">
-            <h2>José Luis Ramírez</h2>
-            <p class="candidate-role">Analista de Datos</p>
-            <p class="candidate-career">Ingeniería de Sistemas Informáticos · 2023</p>
-          </div>
-          <div class="skills-row">
-            <span class="skill-pill">Python</span>
-            <span class="skill-pill">SQL</span>
-            <span class="skill-pill">Power BI</span>
-          </div>
-          <div class="card-actions">
-            <button type="button" class="btn-outline">👁 Ver perfil</button>
-            <button type="button" class="btn-icon-square" aria-label="Enviar mensaje">✉</button>
-          </div>
-        </article>
+        <!-- FILTRO POR OFERTA -->
+        <div class="filter-control">
 
-        <article class="candidate-card">
-          <div class="card-top">
-            <span class="avatar-circle avatar-purple">AV</span>
-            <span class="match-badge">84% compatible</span>
-          </div>
-          <div class="candidate-info">
-            <h2>Andrea Vásquez</h2>
-            <p class="candidate-role">QA Engineer Jr.</p>
-            <p class="candidate-career">Ingeniería de Sistemas Informáticos · 2024</p>
-          </div>
-          <div class="skills-row">
-            <span class="skill-pill">Testing</span>
-            <span class="skill-pill">Cypress</span>
-            <span class="skill-pill">Jira</span>
-          </div>
-          <div class="card-actions">
-            <button type="button" class="btn-outline">👁 Ver perfil</button>
-            <button type="button" class="btn-icon-square" aria-label="Enviar mensaje">✉</button>
-          </div>
-        </article>
+          <label for="ofertaCandidato">
+            Oferta laboral
+          </label>
 
-        <article class="candidate-card">
-          <div class="card-top">
-            <span class="avatar-circle avatar-green">RC</span>
-            <span class="match-badge">79% compatible</span>
+          <select
+            id="ofertaCandidato"
+            name="ofertaCandidato"
+            [(ngModel)]="filtroOferta"
+            (ngModelChange)="onCambioFiltroOferta()"
+          >
+
+            <option [ngValue]="null">
+
+              Todas mis ofertas
+
+            </option>
+
+            @for (
+              oferta of ofertasEmpresa;
+              track oferta.idOferta
+            ) {
+
+              <option [ngValue]="oferta.idOferta">
+
+                {{ oferta.cargo }}
+                ({{ contarCandidatosOferta(oferta.idOferta) }})
+
+              </option>
+
+            }
+
+          </select>
+
+        </div>
+
+        <!-- FILTRO POR ESTADO -->
+        <div class="filter-control">
+
+          <label for="estadoCandidato">
+
+            Estado de postulación
+
+          </label>
+
+          <select
+            id="estadoCandidato"
+            name="estadoCandidato"
+            [ngModel]="filtroEstado"
+            (ngModelChange)="onCambioFiltroEstado($event)"
+          >
+
+            <option value="Todos">
+
+              Todos los estados
+
+            </option>
+
+            <option value="Pendiente">
+
+              Pendientes ({{ totalPendientes }})
+
+            </option>
+
+            <option value="En revision">
+
+              En revisión ({{ totalEnRevision }})
+
+            </option>
+
+            <option value="Aceptada">
+
+              Aceptadas ({{ totalAceptadas }})
+
+            </option>
+
+            <option value="Retirada">
+              Retiradas
+            </option>
+
+            <option value="Rechazada">
+
+              Rechazadas ({{ totalRechazadas }})
+
+            </option>
+
+          </select>
+
+        </div>
+
+        <div class="filter-summary">
+
+          <span aria-live="polite">
+
+            Mostrando {{ candidatosFiltrados.length }} en página · {{ totalCandidatosServidor }} en total (pág. {{ pagina }} de {{ totalPaginas }})
+
+          </span>
+
+          <button
+            type="button"
+            class="clear-filter-button"
+            (click)="limpiarFiltros()"
+          >
+            Limpiar filtros
+          </button>
+
+        </div>
+
+      </div>
+
+      <!-- TARJETAS DE CANDIDATOS -->
+      @if (cargando) {
+
+        <p class="page-subtitle">Cargando postulaciones...</p>
+
+      } @else {
+
+        <section class="candidates-grid">
+
+          @for (
+            candidato of candidatosFiltrados;
+            track candidato.idPostulacion
+          ) {
+
+            <article class="candidate-card">
+
+              <div class="card-top">
+
+                <span
+                  class="avatar-circle"
+                  [class.avatar-pink]="candidato.color === 'pink'"
+                  [class.avatar-blue]="candidato.color === 'blue'"
+                  [class.avatar-purple]="candidato.color === 'purple'"
+                  [class.avatar-green]="candidato.color === 'green'"
+                >
+                  {{ candidato.iniciales }}
+                </span>
+
+                <span class="match-badge">
+                  Postulación #{{ candidato.idPostulacion }}
+                </span>
+
+              </div>
+
+              <div class="candidate-info">
+
+                <h2>
+                  {{ candidato.nombreVisible }}
+                </h2>
+
+                <p class="candidate-career">
+
+                  💼
+
+                  <strong>Oferta:</strong>
+
+                  {{ candidato.tituloOferta }}
+
+                </p>
+
+                <p class="candidate-career">
+
+                  📅
+
+                  {{ formatearFecha(candidato.fechaPostulacion) }}
+
+                </p>
+
+                <!-- ESTADO DE POSTULACIÓN -->
+                <span
+                  class="application-status"
+                  [class.status-selected]="
+                    candidato.estado === 'Aceptada'
+                  "
+                  [class.status-rejected]="
+                    candidato.estado === 'Rechazada' || candidato.estado === 'Retirada'
+                  "
+                >
+
+                  {{ formatearEstado(candidato.estado) }}
+
+                </span>
+
+              </div>
+
+              @if (candidato.habilidadesLista.length > 0) {
+
+                <div class="skills-row">
+
+                  @for (
+                    habilidad of candidato.habilidadesLista;
+                    track habilidad
+                  ) {
+
+                    <span class="skill-pill">
+
+                      {{ habilidad }}
+
+                    </span>
+
+                  }
+
+                </div>
+
+              }
+
+              <div class="card-actions">
+
+                <button
+                  type="button"
+                  class="btn-outline"
+                  (click)="abrirPerfil(candidato)"
+                >
+                  👁 Ver detalle
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-icon-square"
+                  [attr.aria-label]="
+                    'Consultar contacto de ' +
+                    candidato.nombreVisible
+                  "
+                  title="Consultar contacto"
+                  [disabled]="candidato.estado === 'Retirada'"
+                  (click)="abrirContacto(candidato)"
+                >
+                  ✉
+                </button>
+
+              </div>
+
+            </article>
+
+          } @empty {
+
+            <div class="empty-results">
+
+              <span aria-hidden="true">
+                🔍
+              </span>
+
+              <h2>
+
+                No se encontraron candidatos
+
+              </h2>
+
+              <p>
+
+                Prueba con otro filtro, estado de postulación o selecciona otra oferta.
+
+              </p>
+
+              <button
+                type="button"
+                class="btn-primary"
+                (click)="limpiarFiltros()"
+              >
+                Mostrar todos
+              </button>
+
+            </div>
+
+          }
+
+        </section>
+
+        <!-- CONTROLES DE PAGINACIÓN -->
+        @if (totalCandidatosServidor > 0) {
+
+          <div class="pagination-controls" role="navigation" aria-label="Paginación de candidatos">
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina <= 1"
+              (click)="irAPagina(pagina - 1)"
+            >
+              ‹ Anterior
+            </button>
+
+            <span>
+              Página {{ pagina }} de {{ totalPaginas }} ({{ totalCandidatosServidor }} en total)
+            </span>
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="pagina >= totalPaginas"
+              (click)="irAPagina(pagina + 1)"
+            >
+              Siguiente ›
+            </button>
+
+            <label for="tamano-pagina-candidatos">
+              Por página:
+            </label>
+
+            <select
+              id="tamano-pagina-candidatos"
+              [ngModel]="tamano"
+              (ngModelChange)="cambiarTamano(+$event)"
+            >
+              <option [value]="10">10</option>
+              <option [value]="20">20</option>
+              <option [value]="50">50</option>
+            </select>
+
           </div>
-          <div class="candidate-info">
-            <h2>Roberto Castillo</h2>
-            <p class="candidate-role">Soporte e Infraestructura</p>
-            <p class="candidate-career">Ingeniería de Sistemas Informáticos · 2025</p>
-          </div>
-          <div class="skills-row">
-            <span class="skill-pill">Linux</span>
-            <span class="skill-pill">Redes</span>
-            <span class="skill-pill">Azure</span>
-          </div>
-          <div class="card-actions">
-            <button type="button" class="btn-outline">👁 Ver perfil</button>
-            <button type="button" class="btn-icon-square" aria-label="Enviar mensaje">✉</button>
-          </div>
-        </article>
-      </section>
+
+        }
+
+      }
+
     </main>
+
   </div>
+
+  <!-- DETALLE DE CANDIDATO -->
+  @if (candidatoSeleccionado; as candidato) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarDetalle()"
+    >
+
+      <section
+        class="candidate-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-detalle-candidato"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <div>
+
+            <span class="eyebrow">
+
+              {{
+                tipoDetalle === 'perfil'
+                  ? 'DETALLE DE LA POSTULACIÓN'
+                  : 'INFORMACIÓN DE CONTACTO'
+              }}
+
+            </span>
+
+            <h2 id="titulo-detalle-candidato">
+
+              {{
+                tipoDetalle === 'perfil'
+                  ? 'Detalle del candidato'
+                  : 'Contacto del candidato'
+              }}
+
+            </h2>
+
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar detalle"
+            (click)="cerrarDetalle()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <!-- IDENTIFICACIÓN DEL CANDIDATO -->
+        <div class="modal-candidate-summary">
+
+          <span
+            class="avatar-circle"
+            [class.avatar-pink]="candidato.color === 'pink'"
+            [class.avatar-blue]="candidato.color === 'blue'"
+            [class.avatar-purple]="candidato.color === 'purple'"
+            [class.avatar-green]="candidato.color === 'green'"
+          >
+
+            {{ candidato.iniciales }}
+
+          </span>
+
+          <div>
+
+            <h3>{{ candidato.nombreVisible }}</h3>
+
+            <p>{{ candidato.tituloOferta }}</p>
+
+          </div>
+
+        </div>
+
+        @if (tipoDetalle === 'perfil') {
+
+          <div class="profile-data">
+
+            <div>
+
+              <span>Postulación</span>
+
+              <strong>#{{ candidato.idPostulacion }}</strong>
+
+            </div>
+
+            <div>
+
+              <span>Oferta laboral</span>
+
+              <strong>{{ candidato.tituloOferta }}</strong>
+
+            </div>
+
+            <div>
+
+              <span>Fecha de postulación</span>
+
+              <strong>{{ formatearFecha(candidato.fechaPostulacion) }}</strong>
+
+            </div>
+
+            <div>
+
+              <span>Estado actual</span>
+
+              <strong>{{ formatearEstado(candidato.estado) }}</strong>
+
+            </div>
+
+          </div>
+
+          <!-- CURRÍCULUM -->
+          <div class="modal-section">
+
+            <h3>
+              📄 Currículum vitae
+            </h3>
+
+            <p class="modal-helper">
+              Descarga el CV adjunto a la postulación #{{ candidato.idPostulacion }}.
+            </p>
+
+            <div class="modal-actions">
+
+              <button
+                type="button"
+                class="btn-outline"
+                [disabled]="descargandoCv || candidato.estado === 'Retirada'"
+                (click)="descargarCV(candidato)"
+              >
+                {{ descargandoCv ? 'Descargando...' : '⬇ Descargar CV' }}
+              </button>
+
+            </div>
+
+          </div>
+
+          <!-- CAMBIAR ESTADO -->
+          <div class="modal-section">
+
+            <label
+              for="estadoPostulacion"
+              class="modal-label"
+            >
+
+              Estado de postulación
+
+            </label>
+
+            <select
+              id="estadoPostulacion"
+              name="estadoPostulacion"
+              class="modal-select"
+              [disabled]="actualizandoEstado || transicionesPermitidas(candidato.estado).length <= 1"
+              [ngModel]="candidato.estado"
+              (ngModelChange)="
+                actualizarEstado(candidato, $event)
+              "
+            >
+
+              @for (
+                estado of transicionesPermitidas(candidato.estado);
+                track estado
+              ) {
+
+                <option [value]="estado">
+
+                  {{ formatearEstado(estado) }}
+
+                </option>
+
+              }
+
+            </select>
+
+            <p class="modal-helper">
+
+              @if (candidato.estado === 'Aceptada' || candidato.estado === 'Rechazada' || candidato.estado === 'Retirada') {
+                Este estado es final y no admite nuevas transiciones.
+              } @else {
+                Actualiza el estado de la postulación directamente en el servidor.
+              }
+
+            </p>
+
+          </div>
+
+        } @else {
+
+          <!-- DATOS DE CONTACTO -->
+          <div class="modal-section">
+
+            <h3>
+              Datos de contacto
+            </h3>
+
+            @if (cargandoContacto) {
+
+              <p class="modal-helper">Consultando datos de contacto...</p>
+
+            } @else {
+
+              <div class="profile-data">
+
+                <div>
+
+                  <span>Nombre completo</span>
+
+                  <strong>{{ candidato.nombreVisible }}</strong>
+
+                </div>
+
+                <div>
+
+                  <span>Correo electrónico</span>
+
+                  <strong>{{ candidato.contactoDetalle?.correo || 'No disponible' }}</strong>
+
+                </div>
+
+                <div>
+
+                  <span>Teléfono</span>
+
+                  <strong>{{ candidato.contactoDetalle?.telefono || 'No disponible' }}</strong>
+
+                </div>
+
+                @if (candidato.contactoDetalle?.portafolioEnlace) {
+
+                  <div>
+
+                    <span>Portafolio</span>
+
+                    <strong>{{ candidato.contactoDetalle?.portafolioEnlace }}</strong>
+
+                  </div>
+
+                }
+
+                <div>
+
+                  <span>Oferta laboral</span>
+
+                  <strong>{{ candidato.tituloOferta }}</strong>
+
+                </div>
+
+              </div>
+
+            }
+
+          </div>
+
+          <div class="modal-notice">
+
+            🔒 Los datos de contacto solo están habilitados para la empresa que recibió la postulación.
+
+          </div>
+
+        }
+
+        @if (mensajeEstado) {
+
+          <div
+            class="status-message"
+            role="status"
+          >
+
+            {{ mensajeEstado }}
+
+          </div>
+
+        }
+
+        <div class="modal-actions">
+
+          @if (tipoDetalle === 'contacto') {
+
+            <button
+              type="button"
+              class="btn-outline"
+              (click)="abrirPerfil(candidato)"
+            >
+              Ver detalle
+            </button>
+
+          } @else {
+
+            <button
+              type="button"
+              class="btn-outline"
+              [disabled]="candidato.estado === 'Retirada'"
+                  (click)="abrirContacto(candidato)"
+            >
+              ✉ Consultar contacto
+            </button>
+
+          }
+
+          <button
+            type="button"
+            class="btn-primary"
+            (click)="cerrarDetalle()"
+          >
+            Cerrar
+          </button>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  }
+
+  <!-- ACCESO Y SEGURIDAD -->
+  @if (seguridadAbierta) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarSeguridad()"
+    >
+
+      <section
+        class="security-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-seguridad"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-heading">
+
+          <h2 id="titulo-seguridad">
+
+            🔒 Acceso y seguridad
+
+          </h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar seguridad"
+            (click)="cerrarSeguridad()"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        <p class="security-description">
+
+          Sesión iniciada como <strong>{{ nombreEmpresaVisible }} · Empresa</strong>.
+
+        </p>
+
+        <div class="security-row">
+
+          <span>Correo de acceso</span>
+
+          <strong>{{ correoEmpresa || 'No disponible' }}</strong>
+
+        </div>
+
+        <div class="security-row">
+
+          <span>Tipo de cuenta</span>
+
+          <strong>Empresa</strong>
+
+        </div>
+
+        <button
+          type="button"
+          class="btn-primary security-close-button"
+          (click)="cerrarSeguridad()"
+        >
+          Cerrar
+        </button>
+
+      </section>
+
+    </div>
+
+  }
+
 </div>

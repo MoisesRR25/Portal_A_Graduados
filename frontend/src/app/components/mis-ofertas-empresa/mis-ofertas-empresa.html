@@ -1,206 +1,1209 @@
 <div class="dashboard-layout">
-  <!-- Menú Lateral Empresa -->
-  <aside class="dashboard-sidebar">
+
+  <!-- MENÚ LATERAL DE EMPRESA -->
+  <aside
+    id="menu-lateral-empresa"
+    class="dashboard-sidebar"
+    [class.mobile-open]="menuAbierto"
+  >
+
     <div class="sidebar-brand">
       <span class="ues-badge">
-      <img src="/ues.png" alt="Universidad Nacional" width="50" height="50">
+        <img
+          src="/ues.png"
+          alt="Universidad de El Salvador"
+          width="50"
+          height="50"
+        >
       </span>
+
       <div>
         <strong>Portal de Graduados</strong>
-        <small>Ingeniería de Sistemas Informáticos</small>
+        <small>
+          Ingeniería de Sistemas Informáticos
+        </small>
       </div>
     </div>
 
-    <div class="nav-section-title">MENÚ PRINCIPAL</div>
+    <!-- CERRAR MENÚ EN TELÉFONOS -->
+    <button
+      type="button"
+      class="sidebar-close-button"
+      aria-label="Cerrar menú"
+      (click)="cerrarMenu()"
+    >
+      ✕
+    </button>
+
+    <div class="nav-section-title">
+      MENÚ PRINCIPAL
+    </div>
+
     <nav class="sidebar-nav">
-      <a routerLink="/mis-ofertas-empresa" class="nav-item active">💼 Mis ofertas</a>
-      <a routerLink="/publicar-oferta" class="nav-item">➕ Publicar oferta</a>
-      <a routerLink="/candidatos" class="nav-item">👥 Candidatos</a>
-      <a routerLink="/buscar-perfiles" class="nav-item">🔍 Buscar perfiles</a>
+
+      <a
+        routerLink="/mis-ofertas-empresa"
+        class="nav-item"
+        [class.active]="!vistaSeguridad"
+        (click)="mostrarOfertas()"
+      >
+        💼 Mis ofertas
+      </a>
+
+      <a
+        routerLink="/publicar-oferta"
+        class="nav-item"
+        (click)="cerrarMenu()"
+      >
+        ➕ Publicar oferta
+      </a>
+
+      <a
+        routerLink="/candidatos"
+        class="nav-item"
+        (click)="cerrarMenu()"
+      >
+        👥 Candidatos
+      </a>
+
+      <a
+        routerLink="/buscar-perfiles"
+        class="nav-item"
+        (click)="cerrarMenu()"
+      >
+        🔍 Buscar perfiles
+      </a>
+
     </nav>
 
     <div class="sidebar-bottom">
+
       <nav class="sidebar-nav">
-        <a routerLink="/mis-ofertas-empresa" class="nav-item">🔒 Acceso y seguridad</a>
-        <a routerLink="/" class="nav-item text-red">🚪 Cerrar sesión</a>
+
+        <!-- ACCESO Y SEGURIDAD -->
+        <button
+          type="button"
+          class="nav-item nav-button"
+          [class.active]="vistaSeguridad"
+          (click)="mostrarSeguridad()"
+        >
+          🔒 Acceso y seguridad
+        </button>
+
+        <!-- CERRAR SESIÓN -->
+        <button
+          type="button"
+          class="nav-item nav-button text-red"
+          (click)="cerrarSesion()"
+        >
+          🚪 Cerrar sesión
+        </button>
+
       </nav>
+
       <div class="sidebar-footer-card">
         <span class="mini-ues">UES</span>
+
         <div>
           <small>Universidad de El Salvador</small>
           <span>Facultad de Ingeniería</span>
         </div>
       </div>
+
     </div>
+
   </aside>
 
-  <!-- Contenido Principal -->
+  <!-- FONDO OSCURO DEL MENÚ MÓVIL -->
+  <button
+    type="button"
+    class="mobile-backdrop"
+    [class.visible]="menuAbierto"
+    (click)="cerrarMenu()"
+    tabindex="-1"
+    aria-label="Cerrar menú de navegación"
+  ></button>
+
+  <!-- CONTENIDO PRINCIPAL -->
   <main class="dashboard-main">
+
+    <!-- BARRA SUPERIOR -->
     <header class="dashboard-topbar">
+
+      <button
+        type="button"
+        class="mobile-menu-button"
+        (click)="alternarMenu()"
+        [attr.aria-expanded]="menuAbierto"
+        [attr.aria-label]="menuAbierto ? 'Cerrar menú' : 'Abrir menú'"
+        aria-controls="menu-lateral-empresa"
+      >
+        ☰
+      </button>
+
       <span></span>
+
       <div class="user-profile-badge">
-        <span class="notification-icon">🔔</span>
-        <div class="company-avatar-pill">SV</div>
+
+        <!-- NOTIFICACIONES -->
+        <div class="notification-wrapper">
+
+          <button
+            type="button"
+            class="notification-icon"
+            [attr.aria-label]="'Notificaciones: ' + bandeja.noLeidas() + ' sin leer'"
+            [attr.aria-expanded]="notificacionesAbiertas"
+            (click)="alternarNotificaciones()"
+          >
+            🔔{{ bandeja.noLeidas() > 0 ? ' ' + bandeja.noLeidas() : '' }}
+          </button>
+
+          @if (notificacionesAbiertas) {
+
+            <div
+              class="notifications-panel"
+              role="region"
+              aria-label="Notificaciones"
+            >
+
+              <div class="notifications-header">
+
+                <strong>
+                  Notificaciones ({{ bandeja.noLeidas() }})
+                </strong>
+
+                <button
+                  type="button"
+                  class="notifications-close"
+                  aria-label="Cerrar notificaciones"
+                  (click)="notificacionesAbiertas = false"
+                >
+                  ✕
+                </button>
+
+              </div>
+
+              @if (bandeja.error()) {
+                <p role="alert">{{ bandeja.error() }}</p>
+
+                <button
+                  type="button"
+                  class="view-all-link"
+                  (click)="bandeja.cargar()"
+                >
+                  Reintentar
+                </button>
+              }
+
+              @if (bandeja.cargando()) {
+
+                <p>Cargando notificaciones...</p>
+
+              } @else {
+
+                @if (bandeja.noLeidas() > 0) {
+
+                  <button
+                    type="button"
+                    class="view-all-link"
+                    [disabled]="bandeja.procesando()"
+                    (click)="bandeja.marcarTodas()"
+                  >
+                    Marcar todas como leídas
+                  </button>
+
+                }
+
+                @for (noti of bandeja.lista(); track noti.idNotificacion) {
+
+                  <div class="security-option">
+
+                    <div>
+
+                      <strong>
+                        {{ noti.leida ? '' : '● ' }}
+                        {{ noti.tipo || 'Notificación' }}
+                      </strong>
+
+                      <p>{{ noti.mensaje }}</p>
+
+                      <small>
+                        {{ bandeja.formatearFecha(noti) }}
+                      </small>
+
+                      @if (!noti.leida) {
+
+                        <button
+                          type="button"
+                          class="view-all-link"
+                          [disabled]="bandeja.procesando()"
+                          (click)="bandeja.marcar(noti)"
+                        >
+                          Marcar como leída
+                        </button>
+
+                      }
+
+                    </div>
+
+                  </div>
+
+                } @empty {
+
+                  <div class="notifications-empty">
+                    <p>No tienes notificaciones recientes.</p>
+                  </div>
+
+                }
+
+                @if (bandeja.totalPaginas() > 1) {
+
+                  <div class="notifications-header">
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() <= 1 || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() - 1)"
+                    >
+                      ‹
+                    </button>
+
+                    <small>
+                      {{ bandeja.pagina() }}/{{ bandeja.totalPaginas() }}
+                    </small>
+
+                    <button
+                      type="button"
+                      [disabled]="bandeja.pagina() >= bandeja.totalPaginas() || bandeja.procesando()"
+                      (click)="bandeja.irPagina(bandeja.pagina() + 1)"
+                    >
+                      ›
+                    </button>
+
+                  </div>
+
+                }
+              }
+
+            </div>
+
+          }
+
+        </div>
+
+        <div class="company-avatar-pill">
+          {{ inicialesEmpresa }}
+        </div>
+
         <div class="user-avatar-name">
-          <strong>Soluciones SV</strong>
+          <strong>{{ nombreEmpresaVisible }}</strong>
           <small>Empresa</small>
         </div>
+
       </div>
+
     </header>
 
+    <!-- CONTENIDO -->
     <div class="dashboard-content">
-      <!-- Encabezado -->
-      <div class="welcome-header-flex">
-        <div>
-          <span class="mi-portal">GESTIÓN DE VACANTES</span>
-          <h1>Mis ofertas</h1>
-          <p>Administra las oportunidades laborales de tu empresa.</p>
-        </div>
-        <button class="btn-primary-ues">+ Publicar oferta</button>
-      </div>
 
-      <!-- Banner de Verificación -->
-      <div class="verification-banner">
-        <div class="banner-left">
-          <span class="banner-icon">🕒</span>
-          <div>
-            <strong>Cuenta en proceso de verificación</strong>
-            <p>Puedes crear ofertas, pero serán visibles cuando la Escuela apruebe tu cuenta.</p>
+      @if (vistaSeguridad) {
+
+        <!-- ACCESO Y SEGURIDAD DE EMPRESA -->
+        <section class="security-section">
+
+          <div class="security-heading">
+
+            <span class="mi-portal">
+              CONFIGURACIÓN DE CUENTA
+            </span>
+
+            <h1>Acceso y seguridad</h1>
+
+            <p>
+              Consulta las opciones de seguridad
+              de tu cuenta empresarial.
+            </p>
+
           </div>
-        </div>
-        <a href="javascript:void(0)" class="banner-link">Ver estado</a>
-      </div>
 
-      <!-- Tarjetas de Métricas -->
-      <div class="stats-cards-grid">
-        <div class="stat-card-row">
-          <div class="stat-icon-box blue">💼</div>
-          <div>
-            <span class="stat-num">6</span>
-            <small>Ofertas publicadas</small>
+          <div class="security-card">
+
+            <h2>Información de la cuenta</h2>
+
+            <p class="security-description">
+              Datos de tu sesión empresarial activa.
+            </p>
+
+            <div class="security-detail">
+              <span>Empresa</span>
+              <strong>{{ nombreEmpresaVisible }}</strong>
+            </div>
+
+            <div class="security-detail">
+              <span>Correo de acceso</span>
+              <strong>{{ correoEmpresa || 'No disponible' }}</strong>
+            </div>
+
+            <div class="security-detail">
+              <span>Tipo de cuenta</span>
+              <strong>Empresa</strong>
+            </div>
+
           </div>
-        </div>
-        <div class="stat-card-row">
-          <div class="stat-icon-box pink">👁️</div>
-          <div>
-            <span class="stat-num">842</span>
-            <small>Visualizaciones</small>
+
+          <div class="security-card">
+
+            <h2>Seguridad de la sesión</h2>
+
+            <p class="security-description">
+              Tu sesión está autenticada mediante token en este navegador.
+            </p>
+
+            <div class="security-option">
+              <div>
+                <h3>🛡️ Finalizar sesión</h3>
+                <p>
+                  Cierra la sesión activa cuando termines de gestionar tus vacantes.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="btn-security-back text-red"
+                (click)="cerrarSesion()"
+              >
+                Cerrar sesión
+              </button>
+            </div>
+
           </div>
-        </div>
-        <div class="stat-card-row">
-          <div class="stat-icon-box green">👥</div>
+
+          <button
+            type="button"
+            class="btn-security-back"
+            (click)="mostrarOfertas()"
+          >
+            &larr; Volver a mis ofertas
+          </button>
+
+        </section>
+
+      } @else {
+
+        <!-- ENCABEZADO -->
+        <div class="welcome-header-flex">
+
           <div>
-            <span class="stat-num">48</span>
-            <small>Postulaciones</small>
+
+            <span class="mi-portal">
+              GESTIÓN DE VACANTES
+            </span>
+
+            <h1>Mis ofertas</h1>
+
+            <p>
+              Administra las oportunidades laborales
+              de tu empresa.
+            </p>
+
           </div>
+
+          <a
+            routerLink="/publicar-oferta"
+            class="btn-primary-ues"
+          >
+            + Publicar oferta
+          </a>
+
         </div>
-        <div class="stat-card-row">
-          <div class="stat-icon-box yellow">🕒</div>
-          <div>
-            <span class="stat-num">2</span>
-            <small>Pendientes de aprobación</small>
+
+        <!-- AVISO DE VERIFICACIÓN -->
+        <div class="verification-banner">
+
+          <div class="banner-left">
+
+            <span class="banner-icon">🏢</span>
+
+            <div>
+              <strong>
+                Estado de publicación de vacantes
+              </strong>
+
+              <p>
+                Las ofertas creadas por primera vez o sin rango salarial pasan por revisión de la Escuela antes de publicarse.
+              </p>
+            </div>
+
           </div>
+
+          <button
+            type="button"
+            class="banner-link"
+            (click)="alternarEstadoVerificacion()"
+            [attr.aria-expanded]="estadoVerificacionAbierto"
+          >
+            {{ estadoVerificacionAbierto ? 'Ocultar estado' : 'Ver detalle' }}
+          </button>
+
         </div>
-      </div>
 
-      <!-- Contenedor de Pestañas y Tabla -->
-      <div class="card table-card">
-        <div class="table-tabs-header">
-          <button class="tab-pill active">Todas (6)</button>
-          <button class="tab-pill">Activas (3)</button>
-          <button class="tab-pill">Borradores (1)</button>
-          <button class="tab-pill">Cerradas (2)</button>
+        @if (estadoVerificacionAbierto) {
+
+          <div
+            class="verification-details"
+            role="status"
+          >
+
+            <strong>
+              Flujo de aprobación de vacantes
+            </strong>
+
+            <p>
+              Solo las ofertas con estado <strong>Activa / Publicada</strong> son visibles para los graduados. Puedes cerrar tus ofertas activas o aprobadas en cualquier momento.
+            </p>
+
+          </div>
+
+        }
+
+        @if (errorGeneral) {
+          <div class="local-action-notice" role="alert">
+            <span aria-hidden="true">⚠️</span>
+            <p>{{ errorGeneral }}</p>
+          </div>
+        }
+
+        <!-- TARJETAS DE MÉTRICAS -->
+        <div class="stats-cards-grid">
+
+          <div class="stat-card-row">
+
+            <div class="stat-icon-box blue">💼</div>
+
+            <div>
+              <span class="stat-num">
+                {{ totalOfertasServidor }}
+              </span>
+              <small>Ofertas en servidor</small>
+            </div>
+
+          </div>
+
+          <div class="stat-card-row">
+
+            <div class="stat-icon-box pink">✅</div>
+
+            <div>
+              <span class="stat-num">
+                {{ ofertasPublicadas }}
+              </span>
+              <small>Publicadas (página actual)</small>
+            </div>
+
+          </div>
+
+          <div class="stat-card-row">
+
+            <div class="stat-icon-box green">👥</div>
+
+            <div>
+              <span class="stat-num">
+                {{ totalPostulaciones }}
+              </span>
+              <small>Postulaciones (página actual)</small>
+            </div>
+
+          </div>
+
+          <div class="stat-card-row">
+
+            <div class="stat-icon-box yellow">🕒</div>
+
+            <div>
+              <span class="stat-num">
+                {{ ofertasEnRevision }}
+              </span>
+              <small>En revisión (página actual)</small>
+            </div>
+
+          </div>
+
         </div>
 
-        <table class="postulations-table">
-          <thead>
-            <tr>
-              <th>OFERTA</th>
-              <th>PUBLICACIÓN</th>
-              <th>POSTULANTES</th>
-              <th>ESTADO</th>
-              <th>ACCIONES</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <div class="offer-title-cell">
-                  <strong>Desarrollador Frontend Jr.</strong>
-                  <small>San Salvador · Híbrido</small>
-                </div>
-              </td>
-              <td>16 jun. 2025</td>
-              <td>👥 18</td>
-              <td><span class="status-badge active">Activa</span></td>
-              <td>
-                <div class="action-icons-row">
-                  <button class="icon-action-btn" title="Ver">👁️</button>
-                  <button class="icon-action-btn" title="Editar">✏️</button>
-                  <button class="icon-action-btn" title="Cerrar">✕</button>
-                </div>
-              </td>
-            </tr>
+        <!-- CONFIRMACIÓN DE ACCIÓN -->
+        @if (mensajeAccion) {
 
-            <tr>
-              <td>
-                <div class="offer-title-cell">
-                  <strong>Analista de soporte técnico</strong>
-                  <small>San Salvador · Híbrido</small>
-                </div>
-              </td>
-              <td>10 jun. 2025</td>
-              <td>👥 12</td>
-              <td><span class="status-badge pending">Pendiente</span></td>
-              <td>
-                <div class="action-icons-row">
-                  <button class="icon-action-btn" title="Ver">👁️</button>
-                  <button class="icon-action-btn" title="Editar">✏️</button>
-                  <button class="icon-action-btn" title="Cerrar">✕</button>
-                </div>
-              </td>
-            </tr>
+          <div
+            class="local-action-notice"
+            role="status"
+          >
 
-            <tr>
-              <td>
-                <div class="offer-title-cell">
-                  <strong>Pasantía de desarrollo web</strong>
-                  <small>San Salvador · Híbrido</small>
-                </div>
-              </td>
-              <td>2 jun. 2025</td>
-              <td>👥 9</td>
-              <td><span class="status-badge active">Activa</span></td>
-              <td>
-                <div class="action-icons-row">
-                  <button class="icon-action-btn" title="Ver">👁️</button>
-                  <button class="icon-action-btn" title="Editar">✏️</button>
-                  <button class="icon-action-btn" title="Cerrar">✕</button>
-                </div>
-              </td>
-            </tr>
+            <span aria-hidden="true">✓</span>
+            <p>{{ mensajeAccion }}</p>
 
-            <tr>
-              <td>
-                <div class="offer-title-cell">
-                  <strong>Diseñador UX/UI</strong>
-                  <small>San Salvador · Híbrido</small>
-                </div>
-              </td>
-              <td>20 may. 2025</td>
-              <td>👥 9</td>
-              <td><span class="status-badge closed">Cerrada</span></td>
-              <td>
-                <div class="action-icons-row">
-                  <button class="icon-action-btn" title="Ver">👁️</button>
-                  <button class="icon-action-btn" title="Editar">✏️</button>
-                  <button class="icon-action-btn" title="Cerrar">✕</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+          </div>
+
+        }
+
+        <!-- TABLA DE OFERTAS -->
+        <div class="card table-card">
+
+          <!-- PESTAÑAS DE FILTRO POR SERVIDOR -->
+          <div
+            class="table-tabs-header"
+            role="group"
+            aria-label="Filtrar ofertas"
+          >
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'Todas'"
+              [attr.aria-pressed]="filtroActual === 'Todas'"
+              (click)="cambiarFiltro('Todas')"
+            >
+              Todas ({{ totalOfertasServidor }})
+            </button>
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'Publicada'"
+              [attr.aria-pressed]="filtroActual === 'Publicada'"
+              (click)="cambiarFiltro('Publicada')"
+            >
+              Publicadas
+            </button>
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'En revision'"
+              [attr.aria-pressed]="filtroActual === 'En revision'"
+              (click)="cambiarFiltro('En revision')"
+            >
+              Pendientes de revisión
+            </button>
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'Aprobada'"
+              [attr.aria-pressed]="filtroActual === 'Aprobada'"
+              (click)="cambiarFiltro('Aprobada')"
+            >
+              Aprobadas
+            </button>
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'Rechazada'"
+              [attr.aria-pressed]="filtroActual === 'Rechazada'"
+              (click)="cambiarFiltro('Rechazada')"
+            >
+              Rechazadas
+            </button>
+
+            <button
+              type="button"
+              class="tab-pill"
+              [class.active]="filtroActual === 'Cerrada'"
+              [attr.aria-pressed]="filtroActual === 'Cerrada'"
+              (click)="cambiarFiltro('Cerrada')"
+            >
+              Cerradas
+            </button>
+
+          </div>
+
+          @if (cargando) {
+            <p class="empty-offers-cell">Cargando ofertas...</p>
+          } @else {
+            <table class="postulations-table">
+
+              <thead>
+                <tr>
+                  <th>OFERTA</th>
+                  <th>PUBLICACIÓN</th>
+                  <th>POSTULANTES</th>
+                  <th>ESTADO</th>
+                  <th>ACCIONES</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                @for (oferta of ofertasVisibles; track oferta.idOferta) {
+
+                  <tr>
+
+                    <td>
+
+                      <div class="offer-title-cell">
+
+                        <strong>
+                          {{ oferta.cargo }}
+                        </strong>
+
+                        <small>
+                          {{ oferta.ubicacion }}
+                          ·
+                          {{ formatearModalidad(oferta.modalidad) }}
+                          <br>
+                          Salario: {{ obtenerRangoSalarial(oferta) }}
+                        </small>
+
+                      </div>
+
+                    </td>
+
+                    <td>
+                      {{ formatearFecha(oferta.fechaPublicacion) }}
+                    </td>
+
+                    <td>
+                      👥 {{ oferta.postulantesCount }}
+                    </td>
+
+                    <td>
+
+                      <span
+                        class="status-badge"
+                        [class.active]="oferta.estado === 'Publicada' || oferta.estado === 'Aprobada'"
+                        [class.pending]="oferta.estado === 'En revision'"
+                        [class.draft]="oferta.estado === 'Rechazada'"
+                        [class.closed]="oferta.estado === 'Cerrada'"
+                      >
+                        {{ formatearEstado(oferta.estado) }}
+                      </span>
+
+                    </td>
+
+                    <td>
+
+                      <div class="action-icons-row">
+
+                        <button
+                          type="button"
+                          class="icon-action-btn"
+                          [attr.aria-label]="'Ver ' + oferta.cargo"
+                          title="Ver detalles"
+                          (click)="verOferta(oferta)"
+                        >
+                          👁️
+                        </button>
+
+                        <button
+                          type="button"
+                          class="icon-action-btn"
+                          [disabled]="oferta.estado === 'Rechazada'"
+                          [attr.aria-label]="'Editar ' + oferta.cargo"
+                          [title]="
+                            oferta.estado === 'Rechazada'
+                              ? 'Oferta rechazada'
+                              : 'Editar oferta'
+                          "
+                          (click)="editarOferta(oferta)"
+                        >
+                          ✏️
+                        </button>
+
+                        <button
+                          type="button"
+                          class="icon-action-btn"
+                          [disabled]="oferta.estado === 'Cerrada'"
+                          [attr.aria-label]="'Cerrar ' + oferta.cargo"
+                          [title]="
+                            oferta.estado === 'Cerrada'
+                              ? 'Oferta ya cerrada'
+                              : 'Cerrar oferta'
+                          "
+                          (click)="solicitarCierre(oferta)"
+                        >
+                          ✕
+                        </button>
+
+                      </div>
+
+                    </td>
+
+                  </tr>
+
+                } @empty {
+
+                  <tr>
+                    <td
+                      colspan="5"
+                      class="empty-offers-cell"
+                    >
+                      No hay ofertas en esta categoría.
+                    </td>
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+            <!-- PAGINACIÓN DEL SERVIDOR -->
+            <div class="pagination-bar">
+              <span>
+                Página {{ pagina }} de {{ totalPaginas }} · Mostrando {{ ofertasVisibles.length }} de {{ totalOfertasServidor }} en servidor
+              </span>
+
+              <div class="pagination-controls">
+                <label for="tamano-pagina-ofertas">Tamaño:</label>
+                <select
+                  id="tamano-pagina-ofertas"
+                  [value]="tamano"
+                  (change)="cambiarTamano(+$any($event.target).value)"
+                >
+                  <option [value]="10">10</option>
+                  <option [value]="20">20</option>
+                  <option [value]="50">50</option>
+                </select>
+
+                <button
+                  type="button"
+                  class="btn-security-back"
+                  [disabled]="pagina <= 1 || cargando"
+                  (click)="irAPagina(pagina - 1)"
+                >
+                  Anterior
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-security-back"
+                  [disabled]="pagina >= totalPaginas || cargando"
+                  (click)="irAPagina(pagina + 1)"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
+          }
+
+        </div>
+
+      }
+
     </div>
+
   </main>
+
+  <!-- VENTANAS DE GESTIÓN DE OFERTAS -->
+  @if (ofertaSeleccionada; as oferta) {
+
+    <div
+      class="offer-modal-overlay"
+      (click)="cerrarVentana()"
+    >
+
+      <section
+        class="offer-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="offer-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="offer-modal-header">
+
+          <h2 id="offer-modal-title">
+
+            @if (accionActual === 'ver') {
+              Detalles de la oferta
+            } @else if (accionActual === 'editar') {
+              Editar oferta
+            } @else {
+              Cerrar oferta
+            }
+
+          </h2>
+
+          <button
+            type="button"
+            class="offer-modal-close"
+            (click)="cerrarVentana()"
+            aria-label="Cerrar ventana"
+          >
+            ✕
+          </button>
+
+        </div>
+
+        @if (cargandoDetalle) {
+          <p class="modal-demo-note">Cargando información de la oferta...</p>
+        }
+
+        <!-- VER DETALLES -->
+        @if (accionActual === 'ver') {
+
+          <div class="offer-detail-list">
+
+            <div>
+              <span>Oferta</span>
+              <strong>{{ oferta.cargo }}</strong>
+            </div>
+
+            <div>
+              <span>Área</span>
+              <strong>{{ oferta.area }}</strong>
+            </div>
+
+            <div>
+              <span>Ubicación</span>
+              <strong>{{ oferta.ubicacion }}</strong>
+            </div>
+
+            <div>
+              <span>Modalidad</span>
+              <strong>{{ formatearModalidad(oferta.modalidad) }}</strong>
+            </div>
+
+            <div>
+              <span>Clasificación</span>
+              <strong>{{ oferta.clasificacionOportunidad }}</strong>
+            </div>
+
+            <div>
+              <span>Rango salarial</span>
+              <strong>{{ obtenerRangoSalarial(oferta) }}</strong>
+            </div>
+
+            <div>
+              <span>Publicación</span>
+              <strong>{{ formatearFecha(oferta.fechaPublicacion) }}</strong>
+            </div>
+
+            <div>
+              <span>Cierre</span>
+              <strong>{{ formatearFecha(oferta.fechaCierre) }}</strong>
+            </div>
+
+            <div>
+              <span>Postulantes</span>
+              <strong>{{ oferta.postulantesCount }}</strong>
+            </div>
+
+            <div>
+              <span>Estado</span>
+              <strong>{{ formatearEstado(oferta.estado) }}</strong>
+            </div>
+
+          </div>
+
+          @if (oferta.descripcionCorta || oferta.descripcion) {
+            <p class="modal-demo-note">
+              {{ oferta.descripcion || oferta.descripcionCorta }}
+            </p>
+          }
+
+          @if (oferta.requisitos) {
+            <p class="modal-demo-note">
+              <strong>Requisitos:</strong> {{ oferta.requisitos }}
+            </p>
+          }
+
+          <button
+            type="button"
+            class="modal-secondary-button"
+            (click)="cerrarVentana()"
+          >
+            Cerrar
+          </button>
+
+        }
+
+        <!-- EDITAR OFERTA -->
+        @if (accionActual === 'editar') {
+
+          <form
+            class="offer-edit-form"
+            (ngSubmit)="guardarEdicion()"
+          >
+
+            <label for="editar-oferta-titulo">
+              Puesto / título de la oferta
+            </label>
+
+            <input
+              id="editar-oferta-titulo"
+              name="cargoEdicion"
+              type="text"
+              [(ngModel)]="cargoEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              maxlength="150"
+              minlength="3"
+              required
+            >
+
+            <label for="editar-oferta-area">
+              Área
+            </label>
+
+            <input
+              id="editar-oferta-area"
+              name="areaEdicion"
+              type="text"
+              [(ngModel)]="areaEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              maxlength="120"
+              minlength="2"
+              required
+            >
+
+            <label for="editar-oferta-ubicacion">
+              Ubicación
+            </label>
+
+            <input
+              id="editar-oferta-ubicacion"
+              name="ubicacionEdicion"
+              type="text"
+              [(ngModel)]="ubicacionEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              maxlength="120"
+              minlength="2"
+              required
+            >
+
+            <label for="editar-oferta-modalidad">
+              Modalidad
+            </label>
+
+            <select
+              id="editar-oferta-modalidad"
+              name="modalidadEdicion"
+              [(ngModel)]="modalidadEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            >
+
+              <option value="Presencial">
+                Presencial
+              </option>
+
+              <option value="Hibrido">
+                Híbrido
+              </option>
+
+              <option value="Remoto">
+                Remoto
+              </option>
+
+            </select>
+
+            <label for="editar-oferta-clasificacion">
+              Clasificación
+            </label>
+
+            <select
+              id="editar-oferta-clasificacion"
+              name="clasificacionEdicion"
+              [(ngModel)]="clasificacionEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            >
+              <option value="">Seleccionar clasificación</option>
+              <option value="Recién graduados">Recién graduados</option>
+              <option value="Recien graduados">Recién graduados (anterior)</option>
+              <option value="Sin experiencia">Sin experiencia</option>
+              <option value="Pasantía">Pasantía</option>
+              <option value="Pasantia">Pasantía (anterior)</option>
+              <option value="Tiempo completo">Tiempo completo</option>
+              <option value="Medio tiempo">Medio tiempo</option>
+              <option value="Por proyecto">Por proyecto</option>
+              <option value="Empleo">Empleo</option>
+            </select>
+
+            <label for="editar-oferta-fecha-cierre">
+              Fecha de cierre
+            </label>
+
+            <input
+              id="editar-oferta-fecha-cierre"
+              name="fechaCierreEdicion"
+              type="date"
+              [(ngModel)]="fechaCierreEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            >
+
+            <label for="editar-oferta-desc-corta">
+              Descripción corta
+            </label>
+
+            <input
+              id="editar-oferta-desc-corta"
+              name="descripcionCortaEdicion"
+              type="text"
+              [(ngModel)]="descripcionCortaEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            >
+
+            <label for="editar-oferta-desc">
+              Descripción completa
+            </label>
+
+            <textarea
+              id="editar-oferta-desc"
+              name="descripcionEdicion"
+              rows="3"
+              [(ngModel)]="descripcionEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            ></textarea>
+
+            <label for="editar-oferta-requisitos">
+              Requisitos
+            </label>
+
+            <textarea
+              id="editar-oferta-requisitos"
+              name="requisitosEdicion"
+              rows="2"
+              [(ngModel)]="requisitosEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              required
+            ></textarea>
+
+            <label for="editar-salario-minimo">
+              Salario mínimo ($)
+            </label>
+
+            <input
+              id="editar-salario-minimo"
+              name="salarioMinimoEdicion"
+              type="number"
+              [(ngModel)]="salarioMinimoEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              min="0.01"
+              step="0.01"
+              placeholder="Ej. 500"
+              aria-describedby="ayuda-salario-edicion"
+            >
+
+            <label for="editar-salario-maximo">
+              Salario máximo ($)
+            </label>
+
+            <input
+              id="editar-salario-maximo"
+              name="salarioMaximoEdicion"
+              type="number"
+              [(ngModel)]="salarioMaximoEdicion"
+              (ngModelChange)="errorEdicion = ''"
+              min="0.01"
+              step="0.01"
+              placeholder="Ej. 800"
+              aria-describedby="ayuda-salario-edicion"
+            >
+
+            <small
+              id="ayuda-salario-edicion"
+              class="modal-demo-note"
+            >
+              El rango salarial es opcional. Completa ambos campos o déjalos vacíos.
+            </small>
+
+            @if (errorRangoSalarial || errorEdicion) {
+
+              <p class="modal-error" role="alert">
+                {{ errorRangoSalarial || errorEdicion }}
+              </p>
+
+            }
+
+            @if (requiereRevisionPorSalario) {
+
+              <p class="modal-demo-note" role="status">
+
+                ⚠️ <strong>Revisión administrativa.</strong>
+                Al guardar sin rango salarial, la oferta podrá requerir revisión de la Escuela.
+
+              </p>
+
+            }
+
+            <div class="modal-actions">
+
+              <button
+                type="button"
+                class="modal-secondary-button"
+                [disabled]="guardandoEdicion"
+                (click)="cerrarVentana()"
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                class="modal-primary-button"
+                [disabled]="guardandoEdicion"
+              >
+                {{ guardandoEdicion ? 'Guardando...' : 'Guardar cambios' }}
+              </button>
+
+            </div>
+
+          </form>
+
+        }
+
+        <!-- CONFIRMACIÓN PARA CERRAR OFERTA -->
+        @if (accionActual === 'cerrar') {
+
+          <p class="modal-confirm-message">
+
+            ¿Deseas cerrar la oferta
+            <strong>{{ oferta.cargo }}</strong>?
+
+          </p>
+
+          <p class="modal-demo-note">
+            Una vez cerrada, la oferta dejará de recibir nuevas postulaciones.
+          </p>
+
+          @if (errorEdicion) {
+            <p class="modal-error" role="alert">
+              {{ errorEdicion }}
+            </p>
+          }
+
+          <div class="modal-actions">
+
+            <button
+              type="button"
+              class="modal-secondary-button"
+              [disabled]="cerrandoOferta"
+              (click)="cerrarVentana()"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              class="modal-primary-button"
+              [disabled]="cerrandoOferta"
+              (click)="confirmarCierre()"
+            >
+              {{ cerrandoOferta ? 'Cerrando...' : 'Confirmar cierre' }}
+            </button>
+
+          </div>
+
+        }
+
+      </section>
+
+    </div>
+
+  }
+
 </div>

@@ -1,0 +1,296 @@
+<div class="portal-shell">
+
+  <aside class="sidebar">
+
+    <div class="sidebar-brand">
+
+      <img
+        src="/ues.png"
+        alt="Logo UES"
+        class="brand-logo"
+      >
+
+      <div class="brand-text">
+        <span class="brand-title">
+          Portal de Graduados
+        </span>
+
+        <span class="brand-sub">
+          Ingeniería de Sistemas Informáticos
+        </span>
+      </div>
+
+    </div>
+
+    <div class="sidebar-section">
+
+      <p class="sidebar-label">MENÚ PRINCIPAL</p>
+
+      <nav class="sidebar-nav">
+
+        <a routerLink="/panel-general" class="nav-item">
+          📊 Panel general
+        </a>
+
+        <a routerLink="/aprobaciones" class="nav-item">
+          ✓ Aprobaciones
+        </a>
+
+        <a routerLink="/carga-masiva" class="nav-item">
+          ↑ Carga masiva
+        </a>
+
+        @if (autorizado) {
+
+          <a
+            routerLink="/administradores"
+            class="nav-item is-active"
+          >
+            🔒 Administradores
+          </a>
+
+        }
+
+      </nav>
+
+    </div>
+
+  </aside>
+
+  <div class="main-area">
+
+    <main class="content-container">
+
+      <a routerLink="/panel-general" class="back-link">
+        ← Volver al panel general
+      </a>
+
+      <div class="page-header-row">
+
+        <div>
+
+          <span class="eyebrow">
+            CONTROL DE ACCESO
+          </span>
+
+          <h1>Gestión de administradores</h1>
+
+          <p class="page-subtitle">
+            Administra las cuentas autorizadas de la Escuela.
+          </p>
+
+        </div>
+
+        @if (autorizado) {
+
+          <button
+            type="button"
+            class="btn-primary-sm"
+            (click)="abrirFormulario()"
+            [disabled]="guardando || cargando"
+          >
+            + Crear administrador
+          </button>
+
+        }
+
+      </div>
+
+      @if (error) {
+        <p class="field-error" role="alert">
+          {{ error }}
+        </p>
+      }
+
+      @if (mensaje) {
+        <p class="result-notice" role="status">
+          {{ mensaje }}
+        </p>
+      }
+
+      @if (cargando) {
+        <p>Cargando administradores...</p>
+      }
+
+      @if (autorizado) {
+
+        @if (formularioAbierto) {
+
+          <section class="card">
+
+            <h2>Nuevo administrador secundario</h2>
+
+            <form
+              class="form"
+              #formAdmin="ngForm"
+              (ngSubmit)="crearAdministrador(formAdmin)"
+            >
+
+              <div class="input-group">
+
+                <label for="adminCorreo">
+                  Correo electrónico
+                </label>
+
+                <input
+                  id="adminCorreo"
+                  name="correo"
+                  type="email"
+                  class="input-control"
+                  [(ngModel)]="correo"
+                  maxlength="150"
+                  autocomplete="off"
+                  email
+                  required
+                >
+
+              </div>
+
+              <div class="input-group">
+
+                <label for="adminClave">
+                  Contraseña
+                </label>
+
+                <input
+                  id="adminClave"
+                  name="contrasena"
+                  type="password"
+                  class="input-control"
+                  [(ngModel)]="contrasena"
+                  minlength="12"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                >
+
+              </div>
+
+              <div class="input-group">
+
+                <label for="adminConfirmar">
+                  Confirmar contraseña
+                </label>
+
+                <input
+                  id="adminConfirmar"
+                  name="confirmar"
+                  type="password"
+                  class="input-control"
+                  [(ngModel)]="confirmarContrasena"
+                  minlength="12"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                >
+
+              </div>
+
+              <p>
+                La nueva cuenta no podrá gestionar
+                otros administradores.
+              </p>
+
+              <button
+                type="submit"
+                class="btn-primary"
+                [disabled]="guardando || cargando"
+              >
+                {{ guardando
+                    ? 'Guardando...'
+                    : 'Crear administrador' }}
+              </button>
+
+              <button
+                type="button"
+                class="btn-outline-sm"
+                [disabled]="guardando"
+                (click)="cancelarFormulario()"
+              >
+                Cancelar
+              </button>
+
+            </form>
+
+          </section>
+
+        }
+
+        <section class="card">
+
+          <h2>Administradores registrados</h2>
+
+          <div class="admin-table-wrap">
+<table>
+
+            <thead>
+              <tr>
+                <th>Correo</th>
+                <th>Tipo de administrador</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @for (admin of administradores;
+                    track admin.idUsuario) {
+
+                <tr>
+
+                  <td>{{ admin.correo }}</td>
+
+                  <td>
+                    {{ admin.esAdministradorPrincipal
+                        ? 'Principal'
+                        : 'Secundario' }}
+                  </td>
+
+                  <td>
+                    {{ admin.estadoCuenta
+                        ? 'Activo'
+                        : 'Inactivo' }}
+                  </td>
+
+                  <td>
+
+                    @if (admin.esAdministradorPrincipal) {
+
+                      <span>🔒 Cuenta protegida</span>
+
+                    } @else {
+
+                      <button
+                        type="button"
+                        class="btn-outline-sm"
+                        [disabled]="guardando || cargando"
+                        (click)="cambiarEstado(admin)"
+                      >
+                        {{ admin.estadoCuenta
+                            ? 'Deshabilitar'
+                            : 'Habilitar' }}
+                      </button>
+
+                    }
+
+                  </td>
+
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+</div>
+
+        </section>
+
+      }
+
+    </main>
+
+  </div>
+
+</div>
